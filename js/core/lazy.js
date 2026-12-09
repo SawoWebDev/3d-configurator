@@ -1,6 +1,6 @@
 /* js/core/lazy.js
  * PRODUCTION: on-demand loader. Only the defaults are fetched at start (core code, the default heater, the Hemlock timber image);
- * everything else is fetched the first time the UI needs it, with a small "Loading..." note over the 3D view:
+ * everything else is fetched the first time the UI needs it, with a thin progress bar along the top edge and a pulse on the clicked button (nothing is blurred):
  *   js/heaters/<model>.js      one file per heater model      (assets/heaters/<model>/ for its images / 3D file)
  *   js/accessories/*.js        accessory sets (Accessories tab or a chosen set) (assets/accessories/)
  *   js/scenery/*.js            3D sceneries                    (assets/scenery/)
@@ -24,23 +24,54 @@ const LAZY = (() => {
   };
   Object.entries(HEATER_FILES).forEach(([shape, file]) => { groups['heater:' + shape] = { label: null, files: ['js/heaters/' + file + '.js'], shape }; });
 
+  // ---- progress: a thin bar along the top edge (left to right) + a pulse on the button that was clicked; nothing is dimmed or blurred ----
+  let bar = null, toast = null, busy = 0, width = 0, trickle = 0, hideT = 0, units = 0, doneUnits = 0, lastBtn = null, lastBtnAt = 0, busyBtn = null, busyKey = null;
+  document.addEventListener('pointerdown', e => { lastBtn = e.target.closest ? e.target.closest('button, [data-heater], [data-accset], .rail-tab, label') : null; lastBtnAt = performance.now(); }, true);
+  const keyOf = el => { for (const a of el.attributes) if (a.name.startsWith('data-')) return '[' + a.name + '="' + a.value + '"]'; return null; };
+  function pulse() {                                       // the clicked button may be redrawn by the UI: follow it
+    if (!busyKey) return;
+    const el = (busyBtn && busyBtn.isConnected) ? busyBtn : document.querySelector(busyKey);
+    if (el && el !== busyBtn) { if (busyBtn) busyBtn.classList.remove('lz-busy'); busyBtn = el; }
+    if (busyBtn) busyBtn.classList.add('lz-busy');
+  }
+  function setBar(w, quick) {
+    if (!bar) { bar = document.createElement('div'); bar.id = 'lazy-bar'; bar.setAttribute('role', 'progressbar'); document.body.appendChild(bar); }
+    width = Math.max(width, w);
+    bar.style.transition = quick ? 'none' : '';
+    bar.style.width = width + '%';
+  }
+  function startBar() {
+    clearTimeout(hideT);
+    if (!bar) setBar(0, true);
+    bar.classList.remove('err'); bar.style.transition = 'none'; width = 0; bar.style.width = '0%'; bar.style.opacity = '1';
+    void bar.offsetWidth;                                 // restart the transition from the left
+    setBar(12);
+    clearInterval(trickle);
+    trickle = setInterval(() => { pulse(); const real = 12 + 78 * (units ? doneUnits / units : 0); setBar(Math.max(real, Math.min(90, width + (90 - width) * 0.07))); }, 160);
+    document.documentElement.classList.add('lz-loading');
+    if (lastBtn && performance.now() - lastBtnAt < 1500) { busyBtn = lastBtn; busyKey = keyOf(lastBtn) || null; if (!busyKey && !busyBtn.isConnected) busyBtn = null; else { busyKey = busyKey || '#__none__'; pulse(); } }
+  }
+  function endBar(ok) {
+    clearInterval(trickle);
+    document.documentElement.classList.remove('lz-loading');
+    document.querySelectorAll('.lz-busy').forEach(el => el.classList.remove('lz-busy')); busyBtn = null; busyKey = null;
+    if (!bar) return;
+    if (!ok) bar.classList.add('err');
+    setBar(100);
+    hideT = setTimeout(() => { bar.style.opacity = '0'; hideT = setTimeout(() => { bar.style.transition = 'none'; width = 0; bar.style.width = '0%'; }, 350); }, ok ? 250 : 1400);
+  }
+  function note(text) {                                    // only used when a file could not be loaded
+    if (!toast) { toast = document.createElement('div'); toast.id = 'lazy-toast'; toast.setAttribute('role', 'alert'); document.body.appendChild(toast); }
+    toast.textContent = text; toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 5000);
+  }
+
   const loadScripts = files => Promise.all(files.map(src => new Promise((ok, fail) => {
     const el = document.createElement('script');
     el.src = src; el.async = false;                      // async = false keeps the listed order
-    el.onload = ok; el.onerror = () => fail(new Error('Could not load ' + src));
+    el.onload = () => { doneUnits++; ok(); }; el.onerror = () => fail(new Error('Could not load ' + src));
     document.body.appendChild(el);
   })));
-
-  // ---- the "Loading..." note over the 3D view ----
-  let toast = null, busy = 0, showTimer = 0;
-  function note(text, isError) {
-    if (!toast) { toast = document.createElement('div'); toast.id = 'lazy-toast'; toast.setAttribute('role', 'status'); document.body.appendChild(toast); }
-    toast.innerHTML = (isError ? '' : '<span class="lz-spin"></span>') + '<span></span>';
-    toast.lastChild.textContent = text;
-    toast.classList.toggle('err', !!isError);
-    toast.classList.add('show');
-  }
-  function hideNote() { clearTimeout(showTimer); if (toast) toast.classList.remove('show'); }
 
   function labelOf(key) {
     const g = groups[key];
@@ -54,15 +85,15 @@ const LAZY = (() => {
     if (!g.p) g.p = (g.run ? g.run() : loadScripts(g.files)).then(() => { g.done = true; }, err => { g.p = null; throw err; });
     return g.p;
   }
-  // Loads the groups; the note appears only if it takes longer than 120 ms (cached files never flash it).
+  // Loads the groups. The top bar starts at once (also when `silent`, the start-up load, which has its own loading screen: no bar then).
   function ensure(keys, silent) {
     keys = keys.filter(k => !groups[k].done);
     if (!keys.length) return Promise.resolve();
-    const text = 'Loading ' + keys.map(labelOf).join(', ') + '…';
+    if (!silent) { if (!busy) { units = 0; doneUnits = 0; startBar(); } units += keys.reduce((n, k) => n + (groups[k].files ? groups[k].files.length : 1), 0); }
     busy++;
-    if (!silent) showTimer = setTimeout(() => { if (busy) note(text); }, 120);
-    return Promise.all(keys.map(loadGroup)).then(() => { if (!--busy) hideNote(); }, err => {
-      busy = 0; clearTimeout(showTimer); if (!silent) { note('Could not load ' + keys.map(labelOf).join(', ') + '. Check the connection and try again.', true); setTimeout(hideNote, 5000); }
+    const finish = ok => { if (!--busy && !silent) endBar(ok); };
+    return Promise.all(keys.map(k => loadGroup(k).then(() => { if (groups[k].run) doneUnits++; }))).then(() => finish(true), err => {
+      finish(false); if (!silent) note('Could not load ' + keys.map(labelOf).join(', ') + '. Check the connection and try again.');
       throw err;
     });
   }

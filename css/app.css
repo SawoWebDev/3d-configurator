@@ -171,12 +171,14 @@
   @media (prefers-reduced-motion: reduce) { #app-loader, #ld-fill { transition: none; } }
 
 
-  /* On-demand loading note (js/core/lazy.js) */
-  #lazy-toast { position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 12px); z-index: 60; display: flex; align-items: center; gap: 10px;
-    padding: 9px 16px; border-radius: 999px; background: rgba(250, 246, 241, .96); border: 1px solid #d9c3ae; color: #6f4421; font: 500 12px 'Montserrat', sans-serif;
-    box-shadow: 0 6px 20px rgba(60, 35, 15, .18); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+  /* On-demand loading (js/core/lazy.js): thin progress bar on the top edge, pulse on the clicked button, nothing dimmed or blurred */
+  #lazy-bar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 10000; pointer-events: none; opacity: 0; border-radius: 0 3px 3px 0;
+    background: linear-gradient(90deg, #a67853, #e0a96d); box-shadow: 0 0 8px rgba(224, 169, 109, .7); transition: width .25s ease-out, opacity .3s ease; }
+  #lazy-bar.err { background: #c0392b; box-shadow: 0 0 8px rgba(192, 57, 43, .6); }
+  .lz-busy { animation: lz-pulse .9s ease-in-out infinite; cursor: progress !important; }
+  @keyframes lz-pulse { 0%, 100% { filter: none; } 50% { filter: brightness(1.18) saturate(1.15); } }
+  html.lz-loading .rail-tab, html.lz-loading button { cursor: progress; }
+  #lazy-toast { position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 12px); z-index: 10000; padding: 9px 16px; border-radius: 999px; background: rgba(250, 246, 241, .97);
+    border: 1px solid #c0392b; color: #8e2a1f; font: 500 12px 'Montserrat', sans-serif; box-shadow: 0 6px 20px rgba(60, 35, 15, .18); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
   #lazy-toast.show { opacity: 1; transform: translate(-50%, 0); }
-  #lazy-toast.err { border-color: #c0392b; color: #8e2a1f; }
-  #lazy-toast .lz-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #e6d3c1; border-top-color: #a67853; animation: lz-rot .8s linear infinite; }
-  @keyframes lz-rot { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { #lazy-toast, #lazy-toast .lz-spin { transition: none; animation-duration: 3s; } }
+  @media (prefers-reduced-motion: reduce) { #lazy-bar, #lazy-toast { transition: none; } .lz-busy { animation: none; } }

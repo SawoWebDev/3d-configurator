@@ -244,19 +244,47 @@ function accDialTex(kind) {
 
 // Oval "SAUNA" sign as on the SAWO cabin renders: pale wood, thin darker edge, brown letters, a screw at each end.
 function accSignTex() {
-  return accCanvasTex('sign-oval', 596, 316, (c, w, h) => {
-    c.fillStyle = '#e3bd8a'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) {                                           // soft wood grain
-      const y = (i * 97) % h;
-      c.strokeStyle = i % 3 ? 'rgba(170,118,62,0.16)' : 'rgba(255,232,196,0.3)'; c.lineWidth = 1 + (i % 4);
-      c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(w * 0.3, y + Math.sin(i) * 9, w * 0.7, y - Math.cos(i) * 9, w, y); c.stroke();
+  // Redrawn 2026-12-09 to match the user's reference render: light beech board, flowing grain, laminated tan edge,
+  // heavy laser-engraved block letters with a thin offset outline, two small screw holes.
+  return accCanvasTex('sign-oval-v2', 1192, 632, (c, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    c.fillStyle = '#cfae82'; c.fillRect(0, 0, w, h);
+    const lg = c.createLinearGradient(0, 0, 0, h);                           // slightly lighter top, warmer bottom
+    lg.addColorStop(0, 'rgba(235,212,176,0.55)'); lg.addColorStop(0.5, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(150,105,60,0.22)');
+    c.fillStyle = lg; c.fillRect(0, 0, w, h);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 46; i++) {                                           // cathedral grain: long sweeping lines, darker + lighter
+      const y = (i / 46) * h * 1.3 - h * 0.15, a = (rnd() - 0.5) * 70, b = (rnd() - 0.5) * 90;
+      c.strokeStyle = i % 4 === 0 ? 'rgba(255,236,204,0.35)' : 'rgba(150,100,55,' + (0.12 + rnd() * 0.2).toFixed(2) + ')';
+      c.lineWidth = 1 + rnd() * 3.2;
+      c.beginPath(); c.moveTo(-10, y + rnd() * 40);
+      c.bezierCurveTo(w * 0.25, y + a - 40, w * 0.55, y + b + 50, w + 10, y - a * 0.6 + 25); c.stroke();
     }
-    const ring = (inset, width, style) => { c.strokeStyle = style; c.lineWidth = width; c.beginPath(); c.ellipse(w / 2, h / 2, w / 2 - inset, h / 2 - inset, 0, 0, Math.PI * 2); c.stroke(); };
-    ring(5, 10, '#a8743f'); ring(15, 4, 'rgba(255,238,208,0.75)');
-    c.fillStyle = '#7a4a22'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '700 112px Arial, Helvetica, sans-serif';
-    c.fillText('SAUNA', w / 2, h / 2 + 6, w * 0.68);
-    [48, w - 48].forEach(x => { c.beginPath(); c.arc(x, h / 2, 13, 0, Math.PI * 2); c.fill(); });
+    for (let i = 0; i < 5; i++) {                                            // a few tighter figure lines
+      const y = h * (0.12 + i * 0.07);
+      c.strokeStyle = 'rgba(140,92,48,0.3)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(w * 0.12, y + 90); c.bezierCurveTo(w * 0.3, y - 30, w * 0.6, y - 10, w * 0.92, y + 120 - i * 14); c.stroke();
+    }
+    const snap = document.createElement('canvas'); snap.width = w; snap.height = h;   // plain wood, used to cut the gap round the letters
+    snap.getContext('2d').drawImage(c.canvas, 0, 0);
+    const woodPat = c.createPattern(snap, 'no-repeat');
+    c.strokeStyle = '#d9a768'; c.lineWidth = 16;                              // laminated edge band
+    c.beginPath(); c.ellipse(cx, cy, w / 2 - 6, h / 2 - 6, 0, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = 'rgba(120,76,36,0.35)'; c.lineWidth = 2;
+    c.beginPath(); c.ellipse(cx, cy, w / 2 - 15, h / 2 - 15, 0, 0, Math.PI * 2); c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'miter'; c.miterLimit = 3;
+    c.font = '900 270px Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif';
+    const tx = cx, ty = cy + 4, tw = w * 0.74;
+    c.strokeStyle = '#a5622f'; c.lineWidth = 22; c.strokeText('SAUNA', tx, ty, tw);   // thin outline, offset from the letters
+    c.strokeStyle = woodPat; c.lineWidth = 14; c.strokeText('SAUNA', tx, ty, tw);    // wood gap between outline and fill
+    const fg = c.createLinearGradient(0, ty - 120, 0, ty + 120);
+    fg.addColorStop(0, '#a8602a'); fg.addColorStop(1, '#8c4c1f');
+    c.fillStyle = fg; c.fillText('SAUNA', tx, ty, tw);                                 // engraved brown letters
+    [w * 0.085, w * 0.915].forEach(x => {                                              // screw holes
+      c.fillStyle = '#8a5a30'; c.beginPath(); c.arc(x, cy + 8, 20, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#4a2c14'; c.beginPath(); c.arc(x, cy + 10, 12, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c99a62'; c.beginPath(); c.arc(x, cy + 8, 6, 0, Math.PI * 2); c.fill();
+    });
   });
 }
 
@@ -1702,7 +1730,7 @@ function accBuildSign() {
   const pos = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
   const map = accSignTex();
-  accMesh(g, geo, new THREE.MeshStandardMaterial({ map, color: 0xa8a8a8, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22, roughness: 0.55 }));
+  accMesh(g, geo, new THREE.MeshStandardMaterial({ map, color: 0xd8d8d8, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.2, roughness: 0.6 }));
   return g;
 }
 
@@ -1882,6 +1910,90 @@ function accBuildHeadrest(P, set) {
   return g;
 }
 // ---- Placement --------------------------------------------------------
+// One display group per set, arranged like the set's product photo (assets/accessory-sets). Every number is in millimetres:
+//   x = across the bench (+ = right when facing the sauna front), z = from the back line toward the room to the CENTRE of the piece,
+//   ry = turn about the vertical, lean = tilt back (boards lean on the backrest), rot = [x, y, z] turn with order 'YXZ' (overrides ry / lean).
+// Real sizes come from ACC_SIZES; the pieces are placed from the left of the photo to the right, back row first.
+const ACC_LAYOUT = {
+  basic: [
+    { k: 'pail',   x: -40,  z: 140 },
+    { k: 'timer',  x: 200,  z: 32,  lean: 0.05 },
+    { k: 'scent',  x: 150,  z: 212 },
+    { k: 'ladle',  x: -10,  z: 338, ry: -0.05 }
+  ],
+  traditional: [
+    { k: 'sign',   x: -300, z: 118, lean: 0.14 },
+    { k: 'thermo', x: -195, z: 45,  lean: 0.08 },
+    { k: 'pail',   x: 20,   z: 145 },
+    { k: 'scent',  x: 195,  z: 215 },
+    { k: 'timer',  x: 258,  z: 36,  lean: 0.05 },
+    { k: 'plaque', x: 352,  z: 16,  lean: 0.2 },
+    { k: 'ladle',  x: 10,   z: 343, ry: -0.05 }
+  ],
+  essential: [
+    { k: 'sign',   x: -330, z: 118, lean: 0.14 },
+    { k: 'thermo', x: -185, z: 45,  lean: 0.08 },
+    { k: 'pail',   x: 100,  z: 150 },
+    { k: 'stone',  x: 185,  z: 250 },
+    { k: 'scent',  x: 272,  z: 190 },
+    { k: 'timer',  x: 338,  z: 38,  lean: 0.05 },
+    { k: 'plaque', x: 435,  z: 16,  lean: 0.2 },
+    { k: 'ladle',  x: 40,   z: 343, ry: -0.05 }
+  ],
+  signature: [
+    { k: 'plaque',   x: -400, z: 16,  lean: 0.2 },
+    { k: 'thermo',   x: -240, z: 45,  lean: 0.08 },
+    { k: 'pail',     x: 0,    z: 145 },
+    { k: 'stone',    x: 130,  z: 258 },
+    { k: 'scent',    x: 215,  z: 195 },
+    { k: 'timer',    x: 258,  z: 38,  lean: 0.05 },
+    { k: 'sign',     x: 300,  z: 342, lean: 0.14 },
+    { k: 'headrest', x: 520,  z: 190, ry: Math.PI / 2 },
+    { k: 'ladle',    x: -60,  z: 343, ry: -0.05 }
+  ],
+  dragon: [
+    { k: 'plaque',   x: -330, z: 16,  lean: 0.2 },
+    { k: 'thermo',   x: -200, z: 45,  lean: 0.08 },
+    { k: 'sign',     x: -270, z: 128, lean: 0.14 },
+    { k: 'pail',     x: 30,   z: 150 },
+    { k: 'stone',    x: 175,  z: 278 },
+    { k: 'scent',    x: 235,  z: 205 },
+    { k: 'timer',    x: 268,  z: 42,  lean: 0.05 },
+    { k: 'ladle',    x: 350,  z: 120, rot: [0, Math.PI / 2, Math.PI / 2 - 0.12] },
+    { k: 'headrest', x: 575,  z: 190, ry: Math.PI / 2 }
+  ]
+};
+const ACC_CLUSTER_BACK = 0.062;     // metres between the bench's back edge and the back of the group (clears the leaning backrest boards)
+const ACC_CLUSTER_SIDE = 0.07;      // free space kept to the bench ends
+
+function accBuildCluster(set, P, has) {
+  const key = state.accSet, layout = ACC_LAYOUT[key] || [];
+  const make = {
+    thermo: () => accBuildThermo(P, set.styles.thermo || 'square'), sign: () => accBuildSign(P), plaque: () => accBuildPlaque(P),
+    timer: () => accBuildTimer(P, set.styles.timer || 'frame', set), headrest: () => accBuildHeadrest(P, set),
+    pail: () => accBuildPail(P, set.styles.pail || 'coopered', set), scent: () => accBuildScent(P),
+    ladle: () => accBuildLadle(P, set.styles.ladle || 'wood', set), stone: () => accBuildStone(P)
+  };
+  const cl = new THREE.Group();
+  cl.userData.accKey = 'cluster';
+  const parts = [];
+  layout.forEach(it => {
+    if (!has(it.k) || !make[it.k]) return;
+    const o = accFitSize(make[it.k](), key, it.k);                  // real SAWO size
+    const h = new THREE.Group();
+    h.add(o);
+    h.rotation.order = 'YXZ';
+    if (it.rot) h.rotation.set(it.rot[0], it.rot[1], it.rot[2]);
+    else h.rotation.set(-(it.lean || 0), (it.ry || 0) + (it.k === 'pail' ? (({ bail: ACC_PAIL_DRAGON, modern: ACC_PAIL_SIG }[set.styles.pail] || { rotY: 0 }).rotY) : 0), 0);
+    h.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(h, true);              // lowest point on the bench, middle of the piece on its spot
+    h.position.set(it.x / 1000 - (b.min.x + b.max.x) / 2, -b.min.y, it.z / 1000 - (b.min.z + b.max.z) / 2);
+    cl.add(h);
+    parts.push({ h, x: it.x / 1000 });
+  });
+  return { cl, parts };
+}
+
 function buildAccessorySet(ctx) {
   const set = ACC_SETS[state.accSet];
   if (typeof accMoveBegin === 'function') accMoveBegin(ctx);   // drag & move add-on (js/modules/accessories-move.js)
@@ -1889,83 +2001,36 @@ function buildAccessorySet(ctx) {
   if (!set) return;
   const variant = set.img[state.accVariant] ? state.accVariant : 'natural';
   const P = accPalette(set, variant);
-  const { halfW, halfD, upperBenchY } = ctx;
   const has = k => set.items.includes(k) && !state.accHidden[k];
 
-  const fit = (obj, k) => { const o = accFitSize(obj, state.accSet, k); o.userData.accKey = k; return o; };   // real SAWO size from ACC_SIZES
-  const put = (obj, x, y, z, ry = 0) => {
-    obj.position.set(x, y, z);
-    obj.rotation.y = ry;
-    saunaGroup.add(obj);
-    if (obj.userData.accKey && typeof accMoveRegister === 'function') accMoveRegister(obj, obj.userData.accKey, ctx);
-  };
-
-  const wallZ = -halfD + 0.014;       // back wall
-  const benchY = upperBenchY + 0.005; // upper bench surface
-  const benchZ = -halfD + 0.30;       // middle of the upper bench
-
-  // Wall mounted items (back wall, above the backrest)
-  if (has('thermo')) put(fit(accBuildThermo(P, set.styles.thermo || 'square'), 'thermo'), 0.58 * halfW, upperBenchY + (ctx.thermoDy || 0.70), wallZ);
-
-  // Door-related items. The front wall is hidden in cutaway / top view, so they are skipped then.
-  const f = ctx.front, wallT = ctx.wallT;
-  if (f) {
-    const s = f.s, doorEdge = f.doorCx - s * f.doorW / 2;   // door edge facing the free wall panel
-    const hasPanel = f.style === 'standard' && f.panelW > 0.3;
-    const timerY = 1.15;                                    // hand level
-
-    // Sauna sign: OUTSIDE, above the door, in front of the header
-    if (has('sign')) put(fit(accBuildSign(P), 'sign'), f.doorCx, f.headerY, f.signZ);
-
-    // Instruction plaque (square board): OUTSIDE, on the front wall beside the door
-    // (side wall next to the door when the front has no free panel)
-    if (has('plaque')) {
-      if (hasPanel) put(fit(accBuildPlaque(P), 'plaque'), doorEdge - s * 0.17, 1.0, f.fz + 0.006);
-      else put(fit(accBuildPlaque(P), 'plaque'), s * (halfW + wallT + 0.006), 1.3, halfD - 0.2, s * Math.PI / 2);
-    }
-
-    // Sand timer: INSIDE, near the door at hand level (inner face of the front wall, beside the door;
-    // inner face of the side wall next to the door when the front has no free panel)
-    if (has('timer')) {
-      const tm = fit(accBuildTimer(P, set.styles.timer || 'frame', set), 'timer');
-      if (hasPanel) put(tm, doorEdge - s * 0.17, timerY, halfD - 0.014, Math.PI);
-      else put(tm, s * (halfW - 0.014), timerY, halfD - 0.25 - (ctx.timerDz || 0), -s * Math.PI / 2);   // timerDz: compact rooms keep the cup's place free
-    }
-  }
-
-  // Bench geometry from build-sauna.js (falls back to the old fixed spots if missing)
+  // The bench the group stands on: the widest bench top at the upper bench height (the heater's end is already cut off it)
   const B = ctx.bench;
-  const hS = B ? B.hSign : 1;                                  // heater side: -1 left, +1 right
-  const upZ = B ? (B.upperZ[0] + B.upperZ[1]) / 2 : benchZ;    // middle of the upper bench depth
+  const tops = (ctx.benchRects || []).filter(r => Math.abs(r.y - ctx.upperBenchY) < 0.01 && r.x[1] - r.x[0] > 0.3 && r.z[1] - r.z[0] > 0.3);
+  tops.sort((a, b) => (b.x[1] - b.x[0]) * 2 + (b.z[1] - b.z[0]) - ((a.x[1] - a.x[0]) * 2 + (a.z[1] - a.z[0])));
+  const top = tops[0] || (B ? { x: B.upperX, z: B.upperZ } : { x: [-ctx.halfW * 0.8, ctx.halfW * 0.8], z: [-ctx.halfD + 0.05, -ctx.halfD + 0.6] });
+  const x0 = Math.min(...top.x), x1 = Math.max(...top.x), z0 = Math.min(...top.z), z1 = Math.max(...top.z);
+  const benchY = ctx.upperBenchY + 0.005;                      // bench surface
 
-  // Headrest: at the heater-side end of the upper bench, lying ALONG the bench (wave runs along X,
-  // high end toward the wall / bench end, so a person lies along the bench with the head at the end)
-  if (has('headrest')) {
-    const endX = B ? (hS > 0 ? B.upperX[1] - B.upperLegOnHeaterSide : B.upperX[0] + B.upperLegOnHeaterSide) : 0.9 * halfW;
-    put(fit(accBuildHeadrest(P, set), 'headrest'), endX - hS * 0.15, benchY, upZ, hS * Math.PI / 2);
+  const { cl, parts } = accBuildCluster(set, P, has);
+  if (!parts.length) return;
+  // squeeze the spacing (never the pieces) when the bench is short, then centre the group and put its back on z = 0
+  let box = new THREE.Box3().setFromObject(cl, true);
+  const turned = z1 - z0 > (x1 - x0) * 1.3 && x1 - x0 < 0.75;
+  const avail = (turned ? z1 - z0 : x1 - x0) - 2 * ACC_CLUSTER_SIDE, width = box.max.x - box.min.x;
+  if (width > avail && avail > 0.3) {
+    const c = Math.max(0.8, avail / width), cx0 = (box.min.x + box.max.x) / 2;
+    parts.forEach(p => { p.h.position.x = cx0 + (p.h.position.x - cx0) * c; });
+    box = new THREE.Box3().setFromObject(cl, true);
   }
-
-  // Pail + scent on the upper bench, on the side away from the headrest
-  const pailX = -hS * 0.45 * halfW;
-  if (has('pail'))  put(fit(accBuildPail(P, set.styles.pail || 'coopered', set), 'pail'), pailX, benchY, upZ, ({ bail: ACC_PAIL_DRAGON, modern: ACC_PAIL_SIG }[set.styles.pail] || { rotY: 0 }).rotY);
-  if (has('scent')) put(fit(accBuildScent(P), 'scent'), pailX + hS * 0.20, benchY, upZ - 0.04);
-
-  // Ladle + aroma stone cup stay on the lower bench (footstep), but at the end AWAY from the heater and near the front edge, so they
-  // are not hidden behind the heater rail / glass frame (user, 2026-12-08: "move them, not on the top"). Upper bench if there is no lower bench.
-  const low = B && B.lowerX;
-  const fY = low ? B.lowerY + 0.005 : benchY;
-  const fZ = low ? Math.max((B.lowerZ[0] + B.lowerZ[1]) / 2, B.lowerZ[1] - 0.14) : upZ + 0.12;
-  const fEnd = low ? (hS > 0 ? B.lowerX[0] : B.lowerX[1]) : pailX + hS * 0.6;       // far end (away from the heater)
-  const ladleHalf = ((ACC_SIZES[state.accSet] && ACC_SIZES[state.accSet].ladle ? ACC_SIZES[state.accSet].ladle.w : 400) / 1000) / 2;
-  let ladleX = fEnd + (low ? hS : -hS) * (ladleHalf + 0.06);
-  if (low) { const lo = Math.min(B.lowerX[0], B.lowerX[1]) + ladleHalf + 0.03, hi = Math.max(B.lowerX[0], B.lowerX[1]) - ladleHalf - 0.03; ladleX = lo <= hi ? Math.min(hi, Math.max(lo, ladleX)) : (B.lowerX[0] + B.lowerX[1]) / 2; }
-  if (has('ladle')) put(fit(accBuildLadle(P, set.styles.ladle || 'wood', set), 'ladle'), ladleX, fY, fZ, hS > 0 ? Math.PI + 0.12 : 0.12);
-  if (has('stone')) {
-    const lim = x => !low || (x > Math.min(B.lowerX[0], B.lowerX[1]) + 0.04 && x < Math.max(B.lowerX[0], B.lowerX[1]) - 0.04);
-    let stoneX = ladleX + (low ? hS : -hS) * (ladleHalf + 0.08);
-    if (!lim(stoneX)) stoneX = ladleX - (low ? hS : -hS) * (ladleHalf + 0.08);
-    put(fit(accBuildStone(P), 'stone'), stoneX, fY, fZ);
-  }
+  const ox = -(box.min.x + box.max.x) / 2, oz = -box.min.z;
+  cl.children.forEach(h => { h.position.x += ox; h.position.z += oz; });
+  if (turned) {                                                // bench on a side wall: back of the group on the wall, facing the room centre
+    const sg = (x0 + x1) / 2 < 0 ? -1 : 1;
+    cl.rotation.y = -sg * Math.PI / 2;
+    cl.position.set(sg < 0 ? x0 + ACC_CLUSTER_BACK : x1 - ACC_CLUSTER_BACK, benchY, (z0 + z1) / 2);
+  } else cl.position.set((x0 + x1) / 2, benchY, z0 + ACC_CLUSTER_BACK);
+  saunaGroup.add(cl);
+  if (typeof accMoveRegister === 'function') accMoveRegister(cl, 'cluster', ctx);
   if (typeof accMoveFinish === 'function') accMoveFinish();   // re-apply the user's moves (state.accMoved)
 }
 

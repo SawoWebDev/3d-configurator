@@ -70,8 +70,6 @@ function buildSauna() {
   }
   function addBadge(x, y, z) {
     // The accessory-set "SAUNA" sign (Module 04) goes above the door: skip this built-in badge then, so there is only one
-    const accSet = typeof ACC_SETS !== 'undefined' && ACC_SETS[state.accSet];
-    if (accSet && accSet.items.includes('sign') && !(state.accHidden || {}).sign) return;
     const sign = buildSaunaSign(); sign.position.set(x, y, z); saunaGroup.add(sign);
   }
   // SAWO door handle (user's product render): a round wooden bar on each side of the glass, joined by two wood + chrome
@@ -715,7 +713,7 @@ function buildSauna() {
   // Module 04: accessory set (headrest, thermo-hygrometer, timer, pail, ladle, scent...)
   window.benchInfo = { benchRects, front: accFront, halfW, halfD };   // read by the doorway checks (and handy in the console)
   if (typeof buildAccessorySet === 'function') buildAccessorySet({ halfW, halfD, upperBenchY, thermoDy: layout === 'compact' ? 0.88 : 0.70, timerDz: layout === 'compact' ? 0.20 : 0, wallT, front: accFront, benchRects,
-    heaterRect: { x: [heaterX - hAlongX / 2 - 0.02, heaterX + hAlongX / 2 + 0.02], z: [heaterZ - hAlongZ / 2 - 0.02, heaterZ + hAlongZ / 2 + 0.02] },
+    heaterRect: hiddenHeater ? null : { x: [heaterX - hAlongX / 2 - 0.02, heaterX + hAlongX / 2 + 0.02], z: [heaterZ - hAlongZ / 2 - 0.02, heaterZ + hAlongZ / 2 + 0.02] },
     bench: { upperX: [ux0, ux1], upperZ: [backZ, upperFrontZ], hSign, upperLegOnHeaterSide: layout === 'ushape' || (layout === 'lshape' && legWithHeater) ? upperLegW : 0,
              lowerY: lowerBenchY, lowerX: lowerSpan, lowerZ: layout === 'sides' ? [backZ + hBaseZ + 0.08, frontWallZ - 0.456] : [upperFrontZ, lowerFrontZ] } });
 
@@ -735,7 +733,7 @@ function buildSauna() {
     lampZ = -halfD + 0.017;
     lampX = slide(0, -halfW + 0.14, halfW - 0.14);
     const set = typeof ACC_SETS !== 'undefined' && ACC_SETS[state.accSet];                      // keep clear of the thermometer on the back wall
-    if (set && set.items.includes('thermo') && !state.accHidden.thermo) {
+    if (false && set) {   // the thermometer now stands in the accessory group on the bench, not on the wall
       const tx = 0.58 * halfW;
       if (Math.abs(lampX - tx) < 0.17) lampX = (lampX > tx && tx + 0.17 <= halfW - 0.14) ? tx + 0.17 : tx - 0.17;
     }

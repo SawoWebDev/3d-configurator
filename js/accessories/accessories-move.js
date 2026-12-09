@@ -177,8 +177,9 @@ function accClamp(obj) {
     if (accSupports.length) {
       const on = accSnapLevel(obj, p, lo, hi);
       if (on) {                                                         // snap fully onto the bench top
-        p.x = fit(p.x, on.x0, on.x1, lo.x, hi.x);
-        p.z = fit(p.z, on.z0, on.z1, lo.z, hi.z);
+        const mg = obj.userData.accItem === 'cluster' ? ACC_CLUSTER_SIDE : 0;   // the display group keeps off the bench edges and the backrest
+        p.x = fit(p.x, on.x0 + mg, on.x1 - mg, lo.x, hi.x);
+        p.z = fit(p.z, on.z0 + (mg ? ACC_CLUSTER_BACK - ACC_CLUSTER_SIDE : 0) + mg, on.z1 - mg, lo.z, hi.z);
         p.y = on.y;
       } else p.y = ACC_FLOOR_Y;
     }
