@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAWO Sauna Room Configurator</title>
+  <link rel="stylesheet" href="css/tailwind.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css" />
+  <!-- Import Map for Three.js & OrbitControls -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="bg-studio-950 text-slate-200 font-sans antialiased overflow-hidden select-none h-screen flex flex-col">
+
+  <!-- Loading screen: shown until the scripts are in and the first room is drawn (progress = files loaded) -->
+  <div id="app-loader" role="status" aria-live="polite">
+    <div class="ld-box">
+      <div class="ld-title">SAWO Sauna Room Configurator</div>
+      <div class="ld-bar"><div id="ld-fill"></div></div>
+      <div id="ld-text">Loading 3D engine…</div>
+      <button id="ld-retry" type="button" hidden onclick="location.reload()">Try again</button>
+    </div>
+  </div>
+
+  <!-- Top Studio Header Bar -->
+  <header class="h-14 bg-studio-900 border-b border-studio-700/70 px-4 flex items-center justify-between shrink-0 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cedar-400 to-cedar-600 flex items-center justify-center shadow-lg shadow-cedar-600/20">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 4l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-sm tracking-wide text-white">SAWO <span class="font-medium text-cedar-400">Sauna Room Configurator</span></span>
+        </div>
+        <p class="text-[11px] text-slate-400 hidden sm:block">Configure our sauna rooms your way</p>
+      </div>
+    </div>
+
+    <!-- Center Camera Presets -->
+    <div class="hidden lg:flex items-center bg-studio-950/90 p-1 rounded-xl border border-studio-700/80 gap-1">
+      <button data-cam="orbit" class="cam-btn active px-3 py-1.5 rounded-lg text-xs font-medium bg-studio-800 text-white shadow-sm transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-cedar-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+        3D Exterior
+      </button>
+      <button data-cam="top" class="cam-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        Floor Plan (2D/Top)
+      </button>
+    </div>
+
+    <!-- Right Actions -->
+    <div class="flex items-center gap-2">
+      <button id="btn-reset" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-studio-800 hover:bg-studio-700 text-slate-300 border border-studio-700 transition">
+        Reset
+      </button>
+      <button id="btn-open-bom" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cedar-500 hover:bg-cedar-400 text-white shadow-md shadow-cedar-600/25 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span>SAWO Spec & Cut List</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+    <!-- Left Configurator Panel -->
+    <aside id="side-panel" class="w-full lg:w-auto bg-studio-900 border-b lg:border-b-0 lg:border-r border-studio-700/70 flex flex-col lg:flex-row shrink-0 z-10 max-h-[46vh] lg:max-h-full">
+      <!-- Icon rail (click an icon to open its panel; click the active icon again to hide the panel) -->
+      <nav id="rail" class="rail flex lg:flex-col items-center justify-around lg:justify-start gap-1 p-1.5 lg:py-3 shrink-0" aria-label="Configurator sections">
+      <button data-tab="shell" class="rail-tab active" title="Room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span>Room</span></button>
+      <button data-tab="wood" class="rail-tab " title="Timber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Timber</span></button>
+      <button data-tab="interior" class="rail-tab " title="Heaters"><!-- Heaters menu shown again below Timber (user 2026-12-09); it holds the heater selection --><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg><span>Heaters</span></button>
+      <button data-tab="light" class="rail-tab " title="Fixtures"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Fixtures</span></button>
+      <button data-tab="accessories" class="rail-tab " title="Accessories"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg><span>Accessories</span></button>
+      <button data-tab="scenery" class="rail-tab " title="Scenery" style="display:none" hidden><!-- Module 05 hidden by the user 2026-12-08; remove style + hidden to show it again --><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6-9 4 6 3-4 5 7z"/><circle cx="17" cy="6" r="2"/></svg><span>Scenery</span></button>
+      </nav>
+
+      <!-- Flyout panel -->
+      <div id="flyout" class="flex flex-col min-h-0 min-w-0 flex-1 lg:flex-none lg:w-[385px] xl:w-[410px]">
+      <div class="flex items-center justify-between px-4 pt-3 pb-1 shrink-0">
+        <h2 id="fly-title" class="text-base font-bold text-white">SAWO Sauna Room</h2>
+        <button id="fly-close" type="button" class="fly-close" title="Hide panel" aria-label="Hide panel">&lsaquo;</button>
+      </div>
+
+      <!-- Scrollable Controls Area -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- TAB 1: SAWO CABIN & ROOM MODELS -->
+        <div id="tab-shell" class="tab-content space-y-4">
+          <!-- SAWO Cabin Type -->
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Sauna Room Type</h3>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-front="door" class="front-btn active p-2.5 rounded-xl border border-cedar-500/80 bg-cedar-500/10 transition flex items-center justify-center text-center min-h-[44px]">
+                <div class="text-xs font-semibold text-white">Standard</div>
+              </button>
+              <button data-front="glasswall" class="front-btn p-2.5 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 transition flex items-center justify-center text-center min-h-[44px]">
+                <div class="text-xs font-semibold text-white">Glass</div>
+              </button>
+              <button data-front="compact" class="front-btn p-2.5 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 transition flex items-center justify-center text-center min-h-[44px]">
+                <div class="text-xs font-semibold text-white">Compact</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- SAWO Standard Model Presets -->
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <h3 id="preset-heading" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Standard Models</h3>
+              <span id="preset-active-label" class="text-[10px] font-mono text-cedar-400">1214RS Small</span>
+            </div>
+            <div id="preset-grid" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <!-- Custom Dimensions -->
+          <div class="space-y-3 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Room Dimensions</h3>
+              <span id="dim-imperial-badge" class="text-[11px] font-mono text-slate-400">6'7" × 6'7" × 6'11"</span>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] text-slate-400">Type a size or use the slider. Units:</span>
+              <div class="inline-flex rounded-lg border border-studio-700 overflow-hidden" role="group" aria-label="Units">
+                <button type="button" data-unit="mm" class="unit-btn active px-3 py-1 text-xs font-medium bg-studio-800 text-white">mm</button>
+                <button type="button" data-unit="m" class="unit-btn px-3 py-1 text-xs font-medium bg-studio-900 text-slate-400">m</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+                <label for="num-width" class="text-slate-300 font-medium">Width (Left to Right)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-dimstep="width" data-dir="-1" class="dim-step w-7 h-7 rounded-md bg-studio-900 border border-studio-700 text-white hover:border-cedar-500/70" aria-label="Decrease width">&minus;</button>
+                  <input id="num-width" type="text" inputmode="decimal" autocomplete="off" class="dim-num w-20 h-7 px-2 text-right rounded-md bg-studio-900 border border-studio-700 text-white font-mono text-xs focus:outline-none focus:border-cedar-500" />
+                  <span class="dim-unit-label w-7 text-[11px] font-mono text-slate-400">mm</span>
+                  <button type="button" data-dimstep="width" data-dir="1" class="dim-step w-7 h-7 rounded-md bg-studio-900 border border-studio-700 text-white hover:border-cedar-500/70" aria-label="Increase width">+</button>
+                </div>
+              </div>
+              <input id="inp-width" type="range" min="110" max="300" step="1" value="136" class="w-full" />
+              <div id="range-width" class="text-[10px] font-mono text-slate-500 mt-0.5"></div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+                <label for="num-depth" class="text-slate-300 font-medium">Depth (Front to Back)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-dimstep="depth" data-dir="-1" class="dim-step w-7 h-7 rounded-md bg-studio-900 border border-studio-700 text-white hover:border-cedar-500/70" aria-label="Decrease depth">&minus;</button>
+                  <input id="num-depth" type="text" inputmode="decimal" autocomplete="off" class="dim-num w-20 h-7 px-2 text-right rounded-md bg-studio-900 border border-studio-700 text-white font-mono text-xs focus:outline-none focus:border-cedar-500" />
+                  <span class="dim-unit-label w-7 text-[11px] font-mono text-slate-400">mm</span>
+                  <button type="button" data-dimstep="depth" data-dir="1" class="dim-step w-7 h-7 rounded-md bg-studio-900 border border-studio-700 text-white hover:border-cedar-500/70" aria-label="Increase depth">+</button>
+                </div>
+              </div>
+              <input id="inp-depth" type="range" min="100" max="300" step="1" value="116" class="w-full" />
+              <div id="range-depth" class="text-[10px] font-mono text-slate-500 mt-0.5"></div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+                <label for="num-height" class="text-slate-300 font-medium">Room Height (SAWO std 2120 mm)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-dimstep="height" data-dir="-1" class="dim-step w-7 h-7 rounded-md bg-studio-900 border border-studio-700 text-white hover:border-cedar-500/70" aria-label="Decrease height">&minus;</button>
+                  <input id="num-height" type="text" inputmode="decimal" autocomplete="off" class="dim-num w-20 h-7 px-2 text-right rounded-md bg-studio-900 border border-studio-700 text-white font-mono text-xs focus:outline-none focus:border-cedar-500" />
+                  <span class="dim-unit-label w-7 text-[11px] font-mono text-slate-400">mm</span>
+                  <button type="button" data-dimstep="height" data-dir="1" class="dim-step w-7 h-7 rounded-md bg-studio-900 border border-studio-700 text-white hover:border-cedar-500/70" aria-label="Increase height">+</button>
+                </div>
+              </div>
+              <input id="inp-height" type="range" min="195" max="240" step="1" value="212" class="w-full" />
+              <div id="range-height" class="text-[10px] font-mono text-slate-500 mt-0.5"></div>
+            </div>
+          </div>
+
+          <!-- Door, Panel Orientation & Side Window -->
+          <div class="space-y-3 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Door, Panels & Glazing</h3>
+
+            <div>
+              <label class="block text-xs text-slate-400 mb-1.5">Tempered Glass Door Position</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-doorpos="left" class="doorpos-btn py-1.5 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Left</button>
+                <button data-doorpos="center" class="doorpos-btn active py-1.5 rounded-lg text-xs font-medium bg-studio-800 border border-cedar-500/70 text-white transition">Center</button>
+                <button data-doorpos="right" class="doorpos-btn py-1.5 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Right</button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- TAB 2: SAWO WOOD SELECTION (3 SPECIES ONLY) & BENCH DESIGNS -->
+        <div id="tab-wood" class="tab-content hidden space-y-4">
+          <!-- Wall Wood Selection (Strictly Aspen, Western Red Cedar, Hemlock). HIDDEN for now (user, 2026-12-08): remove "hidden" below to show -->
+          <div class="hidden space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Wall Cladding Timber</h3>
+              <span class="text-[10px] font-mono text-slate-400">3 SAWO Woods</span>
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+              <button data-species="aspen" class="species-btn flex items-center gap-3 p-2.5 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 text-left transition">
+                <span class="w-9 h-9 rounded-lg shrink-0 border border-white/15 shadow-inner" style="background: linear-gradient(135deg, #f3ead8, #ddcfb2);"></span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold text-white">Aspen</div>
+                </div>
+              </button>
+
+              <button data-species="cedar" class="species-btn flex items-center gap-3 p-2.5 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 text-left transition">
+                <span class="w-9 h-9 rounded-lg shrink-0 border border-white/15 shadow-inner" style="background: linear-gradient(135deg, #e6b57e, #c98d52);"></span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold text-white">Western Red Cedar</div>
+                </div>
+              </button>
+
+              <button data-species="hemlock" class="species-btn active flex items-center gap-3 p-2.5 rounded-xl border border-cedar-500/80 bg-cedar-500/10 text-left transition">
+                <span class="w-9 h-9 rounded-lg shrink-0 border border-white/15 shadow-inner" style="background: linear-gradient(135deg, #f0d79f, #d9b772);"></span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold text-white">Hemlock</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bench & Backrest Wood (Strictly from the same 3 SAWO woods) -->
+          <div class="space-y-2 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Bench & Backrest Timber</h3>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-benchwood="aspen" class="benchwood-btn active py-2 px-2 rounded-lg text-xs font-medium bg-studio-800 border border-cedar-500/70 text-white transition flex items-center justify-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full border border-white/20" style="background:#ebe0cb;"></span>
+                <span>Aspen</span>
+              </button>
+              <button data-benchwood="cedar" class="benchwood-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full border border-white/20" style="background:#d9a46c;"></span>
+                <span>Cedar</span>
+              </button>
+              <button data-benchwood="hemlock" class="benchwood-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full border border-white/20" style="background:#e8c88c;"></span>
+                <span>Hemlock</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- SAWO Bench Interior Style (Classic, Wave, Piano). HIDDEN for now (user, 2026-12-08): remove "hidden" below to show -->
+          <div class="hidden space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Interior Bench Style</h3>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-bstyle="classic" class="bstyle-btn active p-2 rounded-xl border border-cedar-500/80 bg-cedar-500/10 text-left transition">
+                <div class="text-xs font-semibold text-white">Classic</div>
+              </button>
+              <button data-bstyle="wave" class="bstyle-btn p-2 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 text-left transition">
+                <div class="text-xs font-semibold text-white">Wave</div>
+              </button>
+              <button data-bstyle="piano" class="bstyle-btn p-2 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 text-left transition">
+                <div class="text-xs font-semibold text-white">Piano</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- SAWO Bench Layout -->
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Bench Layout</h3>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-bench="straight2" class="bench-btn active py-2 px-2.5 rounded-lg text-left bg-cedar-500/10 border border-cedar-500/80 text-white transition">
+                <div class="text-xs font-semibold">Straight 2-Tier</div>
+              </button>
+              <button data-bench="straight1" class="bench-btn py-2 px-2.5 rounded-lg text-left bg-studio-900 border border-studio-700 text-slate-300 hover:border-studio-500 transition">
+                <div class="text-xs font-semibold text-white">Single Straight</div>
+              </button>
+              <button data-bench="lshape" class="bench-btn py-2 px-2.5 rounded-lg text-left bg-studio-900 border border-studio-700 text-slate-300 hover:border-studio-500 transition">
+                <div class="text-xs font-semibold text-white">L-Type Bench</div>
+              </button>
+              <button data-bench="llower" class="bench-btn py-2 px-2.5 rounded-lg text-left bg-studio-900 border border-studio-700 text-slate-300 hover:border-studio-500 transition">
+                <div class="text-xs font-semibold text-white">L Lower Bench</div>
+              </button>
+              <button data-bench="sides" class="bench-btn py-2 px-2.5 rounded-lg text-left bg-studio-900 border border-studio-700 text-slate-300 hover:border-studio-500 transition">
+                <div class="text-xs font-semibold text-white">Side Benches</div>
+              </button>
+              <button data-bench="ushape" class="bench-btn py-2 px-2.5 rounded-lg text-left bg-studio-900 border border-studio-700 text-slate-300 hover:border-studio-500 transition">
+                <div class="text-xs font-semibold text-white">Middle L / U-Bench</div>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- TAB 3: SAWO HEATER CATALOG -->
+        <div id="tab-interior" class="tab-content hidden space-y-4">
+          <!-- Heater selection (moved here from Fixtures, user 2026-12-09) -->
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Heater</h3>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-fxheater="nordex_floor" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Nordex Floor</button>
+              <button data-fxheater="tower_wall_nb" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Tower Wall NB</button>
+              <!-- <button data-fxheater="sawo30" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">SAWO30 Round</button> -->
+              <button data-fxheater="sawo30_nb" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">SAWO30 Round NB</button>
+              <button data-fxheater="sawo30_wall_nb" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">SAWO30 Wall NB</button>
+              <!-- <button data-fxheater="sawo30_corner_nb" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">SAWO30 Corner NB</button> -->
+              <button data-fxheater="cubos_nb" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Cubos NB</button>
+              <button data-fxheater="towernb_round" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Tower Round NB</button>
+              <button data-fxheater="towernb_corner" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Tower Corner NB</button>
+              <button data-fxheater="aries_corner_nb" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Aries Corner NB</button>
+              <button data-fxheater="phoenix_ns" class="fxheater-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Phoenix NS</button>
+            </div>
+            <!-- SAWO30 Round NB and Nordex Floor: casing finish -->
+            <div id="fx-finish-row" class="fx-finish hidden">
+              <div class="fx-finish-head">
+                <span>Finish for <b id="fx-finish-for"></b></span>
+              </div>
+              <div class="fx-finish-list" role="group" aria-label="Heater finish">
+                <button type="button" data-fxfinish="steel" class="fxfinish-btn" aria-pressed="false"><i class="fx-swatch fx-swatch-steel"></i>Stainless</button>
+                <button type="button" data-fxfinish="black" class="fxfinish-btn" aria-pressed="false"><i class="fx-swatch fx-swatch-black"></i>Black</button>
+              </div>
+            </div>
+            <!-- SAWO30 Round only: optional cedar Heater Guard Rail -->
+            <label id="fx-guard-row" class="hidden flex items-center justify-between gap-2 pt-1 text-xs text-slate-300 cursor-pointer">
+              <span>Heater Guard Rail <span class="text-slate-500">(cedar, optional)</span></span>
+              <input id="chk-heaterguard" type="checkbox" class="rounded accent-cedar-500 w-3.5 h-3.5" />
+            </label>
+          </div>
+          <!-- SAWO Series Filter (hidden, user 2026-12-09: the Heaters tab shows only the heater selection; remove "hidden" to show it) -->
+          <div class="hidden space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Heater Series</h3>
+              <span id="rec-kw-pill" class="text-[10px] font-mono px-2 py-0.5 rounded bg-cedar-500/15 text-cedar-400 border border-cedar-500/30">Rec: 8.0 kW</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1">
+              <button data-hseries="all" class="hseries-btn active py-1.5 rounded-lg text-[11px] font-medium bg-studio-800 border border-cedar-500/70 text-white transition">All</button>
+              <button data-hseries="Tower" class="hseries-btn py-1.5 rounded-lg text-[11px] font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Tower</button>
+              <button data-hseries="Wall" class="hseries-btn py-1.5 rounded-lg text-[11px] font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Wall</button>
+              <button data-hseries="Special" class="hseries-btn py-1.5 rounded-lg text-[11px] font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Stone/Fire</button>
+              <button data-hseries="Floor" class="hseries-btn py-1.5 rounded-lg text-[11px] font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Floor</button>
+            </div>
+
+            <!-- SAWO Heater Model List -->
+            <div id="sawo-heater-list" class="space-y-1.5 max-h-[260px] overflow-y-auto pr-1 pt-1">
+              <!-- Populated dynamically from SAWO_HEATERS -->
+            </div>
+          </div>
+
+          <!-- Sauna stones (hidden, user 2026-12-09: the Heaters tab shows only the heater selection; remove "hidden" to show it) -->
+          <div class="hidden space-y-2 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Sauna Stones</h3>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-stone="rounded" class="stone-btn py-2 px-2.5 rounded-lg text-left bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">
+                <div class="text-xs font-semibold text-white">Rounded stones</div>
+              </button>
+              <button data-stone="split" class="stone-btn active py-2 px-2.5 rounded-lg text-left bg-studio-800 border border-cedar-500/70 text-white transition">
+                <div class="text-xs font-semibold text-white">Split stones</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Heater Placement & Control Unit (hidden, user 2026-12-09: the Heaters tab shows only the heater selection; remove "hidden" to show it) -->
+          <div class="hidden space-y-3 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Placement & SAWO Controller</h3>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1.5">Heater Corner Position</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-hpos="auto" class="hpos-btn active py-1.5 rounded-lg text-xs font-medium bg-studio-800 border border-cedar-500/70 text-white transition">Auto-Optimal</button>
+                <button data-hpos="left" class="hpos-btn py-1.5 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Front-Left</button>
+                <button data-hpos="right" class="hpos-btn py-1.5 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Front-Right</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1 border-t border-studio-800 text-xs">
+              <span class="text-slate-400">Exterior Digital Control:</span>
+              <span class="font-mono text-slate-200">SAWO Saunova 2.0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FIXTURES: sauna light + air vent (took the Heaters menu's place, user 2026-12-08; the Heater card moved to the Heaters tab 2026-12-09) -->
+        <div id="tab-light" class="tab-content hidden space-y-4">
+          <!-- Shadows switch (moved here from the viewport, off by default - user, 2026-12-08) -->
+          <div class="bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Shadows</h3>
+                <p class="text-[11px] text-slate-400">Shadows of the heater, benches and accessories</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="chk-shadows" type="checkbox" class="sr-only peer" />
+                <div class="w-9 h-5 bg-studio-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cedar-500"></div>
+              </label>
+            </div>
+          </div>
+          <!-- Backrest LED backlight (user, 2026-12-08) -->
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Backrest LED</h3>
+                <p class="text-[11px] text-slate-400">Warm LED strip behind the backrest</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="inp-backled-toggle" type="checkbox" checked class="sr-only peer" />
+                <div class="w-9 h-5 bg-studio-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cedar-500"></div>
+              </label>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="inp-backled-dim" class="text-slate-400">Brightness</label>
+                <span class="font-mono text-white"><span id="val-backled">70</span>%</span>
+              </div>
+              <input id="inp-backled-dim" type="range" min="10" max="100" step="5" value="70" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="inp-backled-aura" class="text-slate-400">Aura glow <span class="text-slate-500">(lights the room)</span></label>
+                <span class="font-mono text-white"><span id="val-backled-aura">60</span>%</span>
+              </div>
+              <input id="inp-backled-aura" type="range" min="0" max="100" step="5" value="60" class="w-full" />
+            </div>
+          </div>
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Sauna Light</h3>
+                <p class="text-[11px] text-slate-400">Warm wall light behind a wooden shade</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="inp-led-toggle" type="checkbox" class="sr-only peer" />
+                <div class="w-9 h-5 bg-studio-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cedar-500"></div>
+              </label>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label class="text-slate-400">Brightness</label>
+                <span class="font-mono text-white"><span id="val-led">85</span>%</span>
+              </div>
+              <input id="inp-led-dim" type="range" min="15" max="100" step="5" value="85" class="w-full" />
+            </div>
+          </div>
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Light Position</h3>
+                <p class="text-[11px] text-slate-400">Light fitting on a wall (off = no light on the walls)</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="inp-lamp-toggle" type="checkbox" class="sr-only peer" />
+                <div class="w-9 h-5 bg-studio-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cedar-500"></div>
+              </label>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button data-lampwall="auto" class="lampwall-btn active py-2 px-1 rounded-lg text-xs font-medium bg-studio-800 border border-cedar-500/70 text-white transition">Auto</button>
+              <button data-lampwall="left" class="lampwall-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Left wall</button>
+              <button data-lampwall="back" class="lampwall-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Back wall</button>
+              <button data-lampwall="right" class="lampwall-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Right wall</button>
+            </div>
+            <div>
+              <label for="inp-lamp-shift" class="block text-xs text-slate-400 mb-1">Slide along the wall</label>
+              <input id="inp-lamp-shift" type="range" min="-100" max="100" step="5" value="0" class="w-full" />
+              <div class="flex justify-between text-[10px] text-slate-400"><span>Back / left</span><span>Front / right</span></div>
+            </div>
+          </div>
+          <div class="space-y-2 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Shade Finish</h3>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-lamp="golden" class="lamp-btn active py-2 px-2 rounded-lg text-xs font-medium bg-studio-800 border border-cedar-500/70 text-white transition">Golden</button>
+              <button data-lamp="natural" class="lamp-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Natural</button>
+              <button data-lamp="white" class="lamp-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">White</button>
+            </div>
+          </div>
+          <!-- Door handle -->
+          <div class="space-y-2 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Door Handle</h3>
+            <p class="text-[11px] text-slate-400">Round wooden bars with chrome fittings</p>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-handle="natural" class="handle-btn active py-2 px-2 rounded-lg text-xs font-medium bg-studio-800 border border-cedar-500/70 text-white transition">Natural</button>
+              <button data-handle="white" class="handle-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">White</button>
+              <button data-handle="dark" class="handle-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Dark</button>
+            </div>
+          </div>
+          <!-- Air vent -->
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Air Vent</h3>
+                <p class="text-[11px] text-slate-400">Sliding wooden vent, high on the wall</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="inp-vent-toggle" type="checkbox" class="sr-only peer" />
+                <div class="w-9 h-5 bg-studio-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cedar-500"></div>
+              </label>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button data-ventwall="auto" class="ventwall-btn active py-2 px-1 rounded-lg text-xs font-medium bg-studio-800 border border-cedar-500/70 text-white transition">Auto</button>
+              <button data-ventwall="left" class="ventwall-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Left wall</button>
+              <button data-ventwall="back" class="ventwall-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Back wall</button>
+              <button data-ventwall="right" class="ventwall-btn py-2 px-1 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition">Right wall</button>
+            </div>
+            <div>
+              <label for="inp-vent-shift" class="block text-xs text-slate-400 mb-1">Slide along the wall</label>
+              <input id="inp-vent-shift" type="range" min="-100" max="100" step="5" value="0" class="w-full" />
+              <div class="flex justify-between text-[10px] text-slate-400"><span>Back / left</span><span>Front / right</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: SAWO ACCESSORY SETS -->
+        <div id="tab-accessories" class="tab-content hidden space-y-4">
+          <div id="acc-preview-card" class="space-y-2 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Reference Photo</h3>
+              <span id="acc-preview-name" class="text-[10px] font-mono text-cedar-400"></span>
+            </div>
+            <button id="acc-preview-open" type="button" title="View larger" aria-label="View reference photo larger" class="relative block w-full aspect-[16/10] overflow-hidden rounded-lg border border-studio-800 bg-studio-950 cursor-zoom-in">
+              <img id="acc-preview" src="" alt="Accessory set reference photo" class="w-full h-full object-cover" />
+              <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/60 text-[10px] text-white pointer-events-none">Click to enlarge</span>
+            </button>
+          </div>
+
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Accessory Sets</h3>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cedar-500/15 text-cedar-400 border border-cedar-500/30">5 Sets</span>
+            </div>
+            <div id="acc-set-list" class="grid grid-cols-2 gap-2">
+              <!-- Populated dynamically from ACC_SETS -->
+            </div>
+          </div>
+
+          <div id="acc-detail" class="space-y-4">
+            <div id="acc-variant-row" class="space-y-2 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Finish</h3>
+              <div id="acc-variant-btns" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+
+            <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Set Contents</h3>
+              <div id="acc-items" class="grid grid-cols-1 gap-1.5"></div>
+              <p class="text-[10px] text-slate-500 leading-snug">Untick an item to remove it from the 3D room and the bill of materials.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: 3D SCENERY -->
+        <div id="tab-scenery" class="tab-content hidden space-y-4">
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">3D Scenery</h3>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cedar-500/15 text-cedar-400 border border-cedar-500/30">3 Views</span>
+            </div>
+            <div id="scn-list" class="grid grid-cols-2 gap-2">
+              <!-- Populated dynamically from SCENERIES -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Engineering Summary Strip (Inside Left Panel) -->
+      <div class="p-3.5 bg-studio-950 border-t border-studio-700/80 shrink-0">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">SAWO Thermal Sizing</span>
+          <span id="safety-badge" class="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            Matched kW
+          </span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-studio-900 rounded-lg p-2 border border-studio-800">
+            <div class="text-[10px] text-slate-400">Eff. Volume</div>
+            <div id="stat-eff-vol" class="text-xs font-mono font-semibold text-white mt-0.5">10.0 m³</div>
+          </div>
+          <div class="bg-studio-900 rounded-lg p-2 border border-studio-800">
+            <div class="text-[10px] text-slate-400">Required kW</div>
+            <div id="stat-heater-kw" class="text-xs font-mono font-semibold text-cedar-400 mt-0.5">9.0 kW</div>
+          </div>
+          <div class="bg-studio-900 rounded-lg p-2 border border-studio-800">
+            <div class="text-[10px] text-slate-400">Capacity</div>
+            <div id="stat-capacity" class="text-xs font-mono font-semibold text-white mt-0.5">4–5 Pers</div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </aside>
+
+    <!-- 3D Viewport Canvas Container -->
+    <main id="viewport-container" class="flex-1 relative bg-studio-950 overflow-hidden">
+      <canvas id="three-canvas" class="w-full h-full block outline-none"></canvas>
+
+      <!-- Floating Top-Left Viewport Overlays (Cutaway & Dimensions Toggles) -->
+      <div class="absolute top-3 left-3 flex flex-wrap items-center gap-2 z-10">
+        <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-studio-900/85 backdrop-blur-md border border-studio-700/80 text-xs font-medium text-slate-200 cursor-pointer hover:border-studio-600 transition shadow-lg">
+          <input id="chk-cutaway" type="checkbox" class="rounded accent-cedar-500 w-3.5 h-3.5" />
+          <span>Roof & Front Cutaway</span>
+        </label>
+
+        <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-studio-900/85 backdrop-blur-md border border-studio-700/80 text-xs font-medium text-slate-200 cursor-pointer hover:border-studio-600 transition shadow-lg">
+          <input id="chk-dims" type="checkbox" checked class="rounded accent-cedar-500 w-3.5 h-3.5" />
+          <span>CAD Dimensions</span>
+        </label>
+        <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-studio-900/85 backdrop-blur-md border border-studio-700/80 text-xs font-medium text-slate-200 cursor-pointer hover:border-studio-600 transition shadow-lg">
+          <input id="chk-moveacc" type="checkbox" class="rounded accent-cedar-500 w-3.5 h-3.5" />
+          <span>Move Accessories</span>
+        </label>
+        <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-studio-900/85 backdrop-blur-md border border-studio-700/80 text-xs font-medium text-slate-200 cursor-pointer hover:border-studio-600 transition shadow-lg">
+          <input id="chk-moveheater" type="checkbox" class="rounded accent-cedar-500 w-3.5 h-3.5" />
+          <span>Move Heater</span>
+        </label>
+        <span id="heater-move-hint" class="hidden px-3 py-1.5 rounded-xl bg-studio-900/85 backdrop-blur-md border border-studio-700/80 text-xs text-slate-300 shadow-lg">Drag the heater on the floor · click it to turn it · double-click to put it back</span>
+        <span id="acc-move-hint" class="hidden px-3 py-1.5 rounded-xl bg-studio-900/85 backdrop-blur-md border border-studio-700/80 text-xs text-slate-300 shadow-lg">Drag an accessory anywhere in the room · click one to rotate it</span>
+        <!-- Heater turn bar: shown while the heater is selected (clicked) in Move Heater mode -->
+        <div id="heater-rot-bar" class="hidden fixed z-20" style="left:0;top:0">
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-studio-900/90 backdrop-blur-md border border-cedar-500/70 text-xs text-slate-200 shadow-lg">
+            <span class="font-semibold text-cedar-400 pr-1">Heater</span>
+            <button id="heater-rot-left" type="button" title="Rotate left (Q, hold Shift for small steps)" class="w-7 h-7 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-base leading-none disabled:opacity-40 disabled:cursor-not-allowed">⟲</button>
+            <span id="heater-rot-angle" class="w-11 text-center tabular-nums text-slate-300">0°</span>
+            <button id="heater-rot-right" type="button" title="Rotate right (E, hold Shift for small steps)" class="w-7 h-7 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-base leading-none disabled:opacity-40 disabled:cursor-not-allowed">⟳</button>
+            <button id="heater-rot-reset" type="button" title="Back to the default angle" class="px-2 h-7 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 disabled:opacity-40 disabled:cursor-not-allowed">Reset angle</button>
+            <span id="heater-rot-note" class="hidden text-amber-300 pl-1">Wall heaters stay flat on the wall</span>
+          </div>
+        </div>
+        <!-- Rotate bar: shown only while an accessory is selected (clicked) in Move Accessories mode -->
+        <div id="acc-rot-bar" class="hidden fixed z-20" style="left:0;top:0">
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-studio-900/90 backdrop-blur-md border border-cedar-500/70 text-xs text-slate-200 shadow-lg">
+            <span id="acc-rot-name" class="font-semibold text-cedar-400 pr-1">Selected</span>
+            <button id="acc-rot-left" type="button" title="Rotate left (Q, hold Shift for small steps)" class="w-7 h-7 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-base leading-none disabled:opacity-40 disabled:cursor-not-allowed">⟲</button>
+            <span id="acc-rot-angle" class="w-11 text-center tabular-nums text-slate-300">0°</span>
+            <button id="acc-rot-right" type="button" title="Rotate right (E, hold Shift for small steps)" class="w-7 h-7 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-base leading-none disabled:opacity-40 disabled:cursor-not-allowed">⟳</button>
+            <button id="acc-rot-reset" type="button" title="Back to the default angle" class="px-2 h-7 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 disabled:opacity-40 disabled:cursor-not-allowed">Reset angle</button>
+            <span id="acc-rot-note" class="hidden text-amber-300 pl-1">Wall items stay flat on the wall</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Camera Switcher -->
+      <div class="flex lg:hidden absolute top-3 right-3 bg-studio-900/90 backdrop-blur-md p-1 rounded-xl border border-studio-700/80 gap-1 z-10">
+        <button data-cam="orbit" class="cam-btn active px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-800 text-white">3D</button>
+        <button data-cam="top" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-400">Plan</button>
+      </div>
+
+      <!-- Zoom buttons (same as scrolling the wheel); sit under the mobile camera switcher on small screens -->
+      <div class="absolute right-3 top-14 lg:top-3 flex flex-col gap-1 bg-studio-900/90 backdrop-blur-md p-1 rounded-xl border border-studio-700/80 z-10 shadow-lg">
+        <button id="btn-zoom-in" type="button" title="Zoom in" aria-label="Zoom in" class="w-9 h-9 rounded-lg bg-studio-800 hover:bg-studio-700 text-slate-200 hover:text-white transition flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path stroke-linecap="round" d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5"/></svg>
+        </button>
+        <button id="btn-zoom-out" type="button" title="Zoom out" aria-label="Zoom out" class="w-9 h-9 rounded-lg bg-studio-800 hover:bg-studio-700 text-slate-200 hover:text-white transition flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path stroke-linecap="round" d="M20 20l-4.2-4.2M8.5 11h5"/></svg>
+        </button>
+      </div>
+
+      <!-- Floating Bottom-Right Live Telemetry Card -->
+      <div class="hidden sm:flex flex-col gap-1.5 absolute bottom-3 right-3 w-64 p-3 rounded-xl bg-studio-900/85 backdrop-blur-md border border-studio-700/80 text-xs shadow-xl z-10 pointer-events-none">
+        <div class="flex justify-between items-center border-b border-studio-800 pb-1.5">
+          <span class="font-semibold text-slate-200">SAWO Room Telemetry</span>
+          <span id="telem-species" class="text-[10px] font-mono text-cedar-400">Aspen</span>
+        </div>
+        <div class="flex justify-between text-[11px]">
+          <span class="text-slate-400">Selected Heater:</span>
+          <span id="telem-heater-name" class="font-mono text-slate-200">SAWO30 Round</span>
+        </div>
+        <div class="flex justify-between text-[11px]">
+          <span class="text-slate-400">Interior Volume:</span>
+          <span id="telem-raw-vol" class="font-mono text-slate-200">8.40 m³</span>
+        </div>
+        <div class="flex justify-between text-[11px]">
+          <span class="text-slate-400">Glass Thermal Penalty:</span>
+          <span id="telem-glass-pen" class="font-mono text-amber-400">+1.60 m³</span>
+        </div>
+        <div class="flex justify-between text-[11px] pt-1 border-t border-studio-800/80">
+          <span class="text-slate-300 font-medium">Est. Heat-Up (80°C):</span>
+          <span id="telem-heatup" class="font-mono text-emerald-400">~34 mins</span>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Orbit Hint -->
+      <div class="absolute bottom-3 left-3 text-[11px] text-slate-400 bg-studio-950/70 backdrop-blur px-2.5 py-1 rounded-lg border border-studio-800/80 pointer-events-none">
+        Drag to Orbit · Scroll to Zoom · Right-Drag to Pan · Click Door to Open
+      </div>
+    </main>
+  </div>
+
+  <!-- Accessory reference photo, full size -->
+  <div id="acc-photo-modal" role="dialog" aria-modal="true" aria-labelledby="acc-photo-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-studio-900 border border-studio-700 rounded-2xl max-w-full flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-studio-800 flex items-center justify-between gap-4 bg-studio-950/60">
+        <h2 id="acc-photo-title" class="text-sm font-semibold text-white"></h2>
+        <button id="acc-photo-close" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-studio-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <img id="acc-photo-full" src="" alt="Accessory set reference photo" class="block w-[min(92vw,1000px)] max-h-[80vh] object-contain bg-studio-950" />
+    </div>
+  </div>
+
+  <!-- Bill of Materials (BOM) & Spec Sheet Modal -->
+  <div id="bom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-studio-900 border border-studio-700 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-studio-800 flex items-center justify-between bg-studio-950/60">
+        <div>
+          <h2 class="text-base font-semibold text-white">SAWO Sauna Room Specification & Cut List</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Includes SAWO sauna room panels, benches, Kivistone capacity & control unit</p>
+        </div>
+        <button id="btn-close-bom" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-studio-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="bom-body" class="p-5 overflow-y-auto space-y-4 text-xs">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-studio-800 bg-studio-950/60 flex flex-wrap items-center justify-between gap-2">
+        <span id="copy-feedback" class="text-xs text-emerald-400 opacity-0 transition-opacity">Spec sheet copied to clipboard!</span>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btn-copy-spec" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-studio-800 hover:bg-studio-700 text-slate-200 border border-studio-700 transition">
+            Copy Summary
+          </button>
+          <button id="btn-download-json" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cedar-500 hover:bg-cedar-400 text-white shadow-md transition">
+            Download JSON Spec
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application scripts. Three.js is imported once and exposed as window.THREE, then the CORE files load in this order (they share
+       globals). Heaters, accessories, scenery and timber images are NOT listed here: js/core/lazy.js loads them when the UI needs them. -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    window.THREE = THREE;
+    window.OrbitControls = OrbitControls;
+
+    const FILES = [
+      'js/data/catalog.js',
+      'js/data/heater-dims.js',
+      'js/core/scene.js',
+      'js/core/textures.js',
+      'js/core/engineering.js',
+      'js/core/helpers.js',
+      'js/core/stone-rough.js',
+      'js/core/stones.js',
+      'js/fixtures/control-panel.js',
+      'js/fixtures/sauna-sign.js',
+      'js/fixtures/vent.js',
+      'js/fixtures/sauna-light.js',
+      'js/fixtures/backrest-led.js',
+      'js/fixtures/heater-move.js',
+      'js/sauna/bench-wood.js',
+      'js/sauna/compact-room.js',
+      'js/sauna/room-edges.js',
+      'js/sauna/build-sauna.js',
+      'js/core/lazy.js',
+      'js/ui/cad-dimensions.js',
+      'js/ui/camera-presets.js',
+      'js/ui/zoom-buttons.js',
+      'js/ui/door.js',
+      'js/ui/panels.js',
+      'js/ui/events.js',
+      'js/main.js'
+    ];
+
+    const ldFill = document.getElementById('ld-fill'), ldText = document.getElementById('ld-text');
+    let done = 0;
+    try {
+      await Promise.all(FILES.map(src => new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.async = false;                                   // all download together, run in the listed order
+        el.onload = () => { done++; ldFill.style.width = Math.round(done / (FILES.length + 2) * 90) + '%'; resolve(); };
+        el.onerror = () => reject(new Error('Could not load ' + src));
+        document.body.appendChild(el);
+      })));
+      ldText.textContent = 'Loading your sauna…';
+      await LAZY.ensure(LAZY.needed(), true);               // only the defaults: the default heater model and the Hemlock timber image
+      ldFill.style.width = '95%';
+    } catch (err) {
+      ldText.textContent = 'Could not load the configurator (' + err.message + '). Check the connection and try again.';
+      document.getElementById('ld-retry').hidden = false;
+      throw err;
+    }
+    ldText.textContent = 'Building the sauna…';
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));   // let the text paint before the first (heavy) build
+    window.appInit();
+    requestAnimationFrame(() => requestAnimationFrame(() => {      // first frame is on screen
+      ldFill.style.width = '100%';
+      const L = document.getElementById('app-loader'); L.classList.add('done'); setTimeout(() => L.remove(), 500);
+    }));
+  </script>
+</body>
+</html>
