@@ -516,17 +516,7 @@
               <img id="acc-preview" src="" alt="Accessory set reference photo" class="w-full h-full object-cover" />
               <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/60 text-[10px] text-white pointer-events-none">Click to enlarge</span>
             </button>
-          </div>
-
-          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Accessory Sets</h3>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cedar-500/15 text-cedar-400 border border-cedar-500/30">5 Sets</span>
-            </div>
-            <div id="acc-set-list" class="grid grid-cols-2 gap-2">
-              <!-- Populated dynamically from ACC_SETS -->
-            </div>
-            <!-- Chosen set: finish colours + tick boxes, moved by accessories.js to sit under the clicked set (like the Heaters finish row) -->
+            <!-- Chosen set: finish colours + tick boxes, directly under the reference photo -->
             <div id="acc-detail-panel" class="acc-panel hidden">
               <div id="acc-detail">
                 <div id="acc-variant-row" class="acc-finish">
@@ -537,6 +527,16 @@
               <h3 class="acc-panel-title">Set Contents</h3>
               <div id="acc-items" class="grid grid-cols-1 gap-1"></div>
               <p class="text-[10px] text-slate-500 leading-snug">Untick an item to remove it from the 3D room and the bill of materials.</p>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Accessory Sets</h3>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cedar-500/15 text-cedar-400 border border-cedar-500/30">5 Sets</span>
+            </div>
+            <div id="acc-set-list" class="grid grid-cols-2 gap-2">
+              <!-- Populated dynamically from ACC_SETS -->
             </div>
           </div>
 

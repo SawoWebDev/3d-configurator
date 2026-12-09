@@ -242,48 +242,38 @@ function accDialTex(kind) {
   });
 }
 
-// Oval "SAUNA" sign as on the SAWO cabin renders: pale wood, thin darker edge, brown letters, a screw at each end.
+// Oval "SAUNA" sign, redrawn 2026-12-10 from the user's reference render (concepts/sauna-sign-render.html overlays the two).
+// Letters, outline gap, grain lines and wood colour field come from ACC_SIGN_TRACE (traced from the reference, flat 1192 x 632).
 function accSignTex() {
-  // Redrawn 2026-12-09 to match the user's reference render: light beech board, flowing grain, laminated tan edge,
-  // heavy laser-engraved block letters with a thin offset outline, two small screw holes.
-  return accCanvasTex('sign-oval-v2', 1192, 632, (c, w, h) => {
-    const cx = w / 2, cy = h / 2;
-    c.fillStyle = '#cfae82'; c.fillRect(0, 0, w, h);
-    const lg = c.createLinearGradient(0, 0, 0, h);                           // slightly lighter top, warmer bottom
-    lg.addColorStop(0, 'rgba(235,212,176,0.55)'); lg.addColorStop(0.5, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(150,105,60,0.22)');
-    c.fillStyle = lg; c.fillRect(0, 0, w, h);
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 46; i++) {                                           // cathedral grain: long sweeping lines, darker + lighter
-      const y = (i / 46) * h * 1.3 - h * 0.15, a = (rnd() - 0.5) * 70, b = (rnd() - 0.5) * 90;
-      c.strokeStyle = i % 4 === 0 ? 'rgba(255,236,204,0.35)' : 'rgba(150,100,55,' + (0.12 + rnd() * 0.2).toFixed(2) + ')';
-      c.lineWidth = 1 + rnd() * 3.2;
-      c.beginPath(); c.moveTo(-10, y + rnd() * 40);
-      c.bezierCurveTo(w * 0.25, y + a - 40, w * 0.55, y + b + 50, w + 10, y - a * 0.6 + 25); c.stroke();
-    }
-    for (let i = 0; i < 5; i++) {                                            // a few tighter figure lines
-      const y = h * (0.12 + i * 0.07);
-      c.strokeStyle = 'rgba(140,92,48,0.3)'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(w * 0.12, y + 90); c.bezierCurveTo(w * 0.3, y - 30, w * 0.6, y - 10, w * 0.92, y + 120 - i * 14); c.stroke();
-    }
-    const snap = document.createElement('canvas'); snap.width = w; snap.height = h;   // plain wood, used to cut the gap round the letters
+  return accCanvasTex('sign-oval-v3', 1192, 632, (c, w, h) => {
+    const T = ACC_SIGN_TRACE, cx = w / 2, cy = h / 2;
+    const bc = document.createElement('canvas'); bc.width = 60; bc.height = 32;           // wood colour field, smoothed up
+    const bx = bc.getContext('2d'), bi = bx.createImageData(60, 32);
+    T.base.forEach((row, y) => row.forEach((p, x) => { const i = (y * 60 + x) * 4; bi.data[i] = p[0]; bi.data[i + 1] = p[1]; bi.data[i + 2] = p[2]; bi.data[i + 3] = 255; }));
+    bx.putImageData(bi, 0, 0);
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(bc, 0, 0, w, h);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    const grain = (style, lw) => T.grain.forEach(g => { c.strokeStyle = style(g); c.lineWidth = lw; c.beginPath(); g.p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); });
+    grain(g => `rgba(112,78,44,${Math.min(0.5, 0.1 + g.s / 28).toFixed(2)})`, 2.2);
+    const snap = document.createElement('canvas'); snap.width = w; snap.height = h;      // plain wood, used to cut the gap round the letters
     snap.getContext('2d').drawImage(c.canvas, 0, 0);
     const woodPat = c.createPattern(snap, 'no-repeat');
-    c.strokeStyle = '#d9a768'; c.lineWidth = 16;                              // laminated edge band
-    c.beginPath(); c.ellipse(cx, cy, w / 2 - 6, h / 2 - 6, 0, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = 'rgba(120,76,36,0.35)'; c.lineWidth = 2;
-    c.beginPath(); c.ellipse(cx, cy, w / 2 - 15, h / 2 - 15, 0, 0, Math.PI * 2); c.stroke();
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'miter'; c.miterLimit = 3;
-    c.font = '900 270px Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif';
-    const tx = cx, ty = cy + 4, tw = w * 0.74;
-    c.strokeStyle = '#a5622f'; c.lineWidth = 22; c.strokeText('SAUNA', tx, ty, tw);   // thin outline, offset from the letters
-    c.strokeStyle = woodPat; c.lineWidth = 14; c.strokeText('SAUNA', tx, ty, tw);    // wood gap between outline and fill
-    const fg = c.createLinearGradient(0, ty - 120, 0, ty + 120);
-    fg.addColorStop(0, '#a8602a'); fg.addColorStop(1, '#8c4c1f');
-    c.fillStyle = fg; c.fillText('SAUNA', tx, ty, tw);                                 // engraved brown letters
-    [w * 0.085, w * 0.915].forEach(x => {                                              // screw holes
-      c.fillStyle = '#8a5a30'; c.beginPath(); c.arc(x, cy + 8, 20, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#4a2c14'; c.beginPath(); c.arc(x, cy + 10, 12, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#c99a62'; c.beginPath(); c.arc(x, cy + 8, 6, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#d9a768'; c.lineWidth = 14;                                          // edge band (side wall samples the rim)
+    c.beginPath(); c.ellipse(cx, cy, w / 2 - 5, h / 2 - 5, 0, 0, Math.PI * 2); c.stroke();
+    const path = new Path2D();
+    T.letters.forEach(p => { p.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y)); path.closePath(); });
+    const G = 13, L = 3;                                                                  // outline gap and line width (px)
+    c.lineJoin = 'miter'; c.miterLimit = 3;
+    c.strokeStyle = '#7d4a26'; c.lineWidth = 2 * G + L; c.stroke(path);
+    c.strokeStyle = woodPat; c.lineWidth = 2 * G - L; c.stroke(path);
+    c.fillStyle = 'rgb(133,87,52)'; c.fill(path, 'evenodd');
+    c.save(); c.clip(path, 'evenodd'); grain(() => 'rgba(70,40,18,0.22)', 2.2); c.restore();
+    T.screws.forEach(([x, y]) => {                                                        // countersunk screw holes
+      const rg = c.createRadialGradient(x, y, 8, x, y, 25);
+      rg.addColorStop(0, '#9a6b3e'); rg.addColorStop(0.7, '#c99f6c'); rg.addColorStop(1, 'rgba(150,110,70,0)');
+      c.fillStyle = rg; c.beginPath(); c.ellipse(x, y, 25, 23, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#58381f'; c.beginPath(); c.ellipse(x, y, 13, 12, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#8f8c98'; c.beginPath(); c.ellipse(x + 3, y + 3, 6, 5, 0.4, 0, Math.PI * 2); c.fill();
     });
   });
 }
@@ -2057,7 +2047,6 @@ function renderAccessoryUI() {
       <div class="mt-1.5 text-xs font-semibold">${s.name}</div>
     </button>`).join('');
   const accList = document.getElementById('acc-set-list'), accPanel = document.getElementById('acc-detail-panel');
-  accList.after(accPanel);                       // park the panel outside the list before it is rebuilt
   accList.innerHTML = noneCard + cards;
 
   const detail = document.getElementById('acc-detail');
@@ -2065,12 +2054,6 @@ function renderAccessoryUI() {
   accPanel.classList.toggle('hidden', !set);
   if (!set) { detail.classList.add('hidden'); return; }
   detail.classList.remove('hidden');
-  {                                              // finish colours + tick boxes sit under the clicked set (after the end of its grid row)
-    const btns = [...accList.querySelectorAll('.acc-set-btn')], i = btns.findIndex(b => b.dataset.accset === state.accSet);
-    const rowEnd = i % 2 === 0 && btns[i + 1] ? btns[i + 1] : btns[i];
-    if (rowEnd) rowEnd.after(accPanel);
-  }
-
   const variants = Object.keys(set.img);
   const varRow = document.getElementById('acc-variant-row');
   varRow.classList.toggle('hidden', variants.length < 2);
