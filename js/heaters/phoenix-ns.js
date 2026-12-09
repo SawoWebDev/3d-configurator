@@ -177,15 +177,15 @@ const buildPhoenixNSHeater = (() => {
     // the triangle has a side at the back and a point to the front, as in the top view drawing
     // ---- stones: dark, smooth, egg-shaped pebbles, packed in layers and heaped over the slanted top ----
     const speck = canvasTex(512, 256, (c, w, h) => {
-      const r = rng(3); c.fillStyle = '#6e6f74'; c.fillRect(0, 0, w, h);
-      [['#505157', 5200], ['#8a8b90', 4200], ['#a6a7ac', 700], ['#3c3d42', 1600]].forEach(([col, n]) => { c.fillStyle = col; for (let i = 0; i < n; i++) { c.beginPath(); c.arc(r() * w, r() * h, 0.5 + r() * 1.6, 0, 7); c.fill(); } });
+      const r = rng(3); c.fillStyle = '#7d7e83'; c.fillRect(0, 0, w, h);
+      [['#5c5d62', 5000], ['#96979c', 4500], ['#b4b5ba', 900], ['#44454a', 1400]].forEach(([col, n]) => { c.fillStyle = col; for (let i = 0; i < n; i++) { c.beginPath(); c.arc(r() * w, r() * h, 0.5 + r() * 1.7, 0, 7); c.fill(); } });
     });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d8d90, map: speck, bumpMap: speck, bumpScale: 1.1, roughness: 0.55, envMapIntensity: 0.65 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xaaacb2, map: speck, bumpMap: speck, bumpScale: 1.4, roughness: 0.68, envMapIntensity: 0.75 });   // same stone as the Tower Wall NB
     const shapes = [1, 2, 3, 4, 5, 6, 7].map(seed => {
-      const r = rng(seed * 77), geo = new THREE.IcosahedronGeometry(1, 5), p = geo.attributes.position, v = new THREE.Vector3(), nor = geo.attributes.normal;
-      const waves = [[1.5, 0.11], [2.6, 0.06], [4.2, 0.025]].map(([f, a]) => [new THREE.Vector3(r() - .5, r() - .5, r() - .5).normalize().multiplyScalar(f), r() * 7, a]);
+      const r = rng(seed * 91), geo = new THREE.IcosahedronGeometry(1, 5), p = geo.attributes.position, v = new THREE.Vector3(), nor = geo.attributes.normal;
+      const waves = [[1.6, 0.13], [2.7, 0.07], [4.5, 0.03]].map(([f, a]) => [new THREE.Vector3(r() - .5, r() - .5, r() - .5).normalize().multiplyScalar(f), r() * 7, a]);
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); nor.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(1 + waves.reduce((s, [w, ph, a]) => s + a * Math.sin(v.dot(w) + ph), 0)); p.setXYZ(i, v.x, v.y, v.z); }
-      return geo;
+      return roughStone(geo, seed);
     });
     const r = rng(23), lists = shapes.map(() => []), dummy = new THREE.Object3D();
     const rMax = (y, z) => y < P.cupTop + 0.008 && colY(z) < P.cupTop ? Math.min(coneR(y, z), P.cupR - 0.004) : coneR(y, z);   // below the level cup rim the stones sit inside the cup
@@ -211,7 +211,7 @@ const buildPhoenixNSHeater = (() => {
         }
       });
     }
-    lists.forEach((list, i) => { const m = new THREE.InstancedMesh(shapes[i], stoneMat, Math.max(1, list.length)); list.forEach((mx, j) => { m.setMatrixAt(j, mx); m.setColorAt(j, new THREE.Color().setScalar(0.55 + r() * 0.8)); }); m.count = list.length; m.castShadow = m.receiveShadow = true; stones.add(m); });
+    lists.forEach((list, i) => { const m = new THREE.InstancedMesh(shapes[i], roughStoneMaterial(stoneMat), Math.max(1, list.length)); list.forEach((mx, j) => { m.setMatrixAt(j, mx); m.setColorAt(j, new THREE.Color().setScalar(0.55 + r() * 0.8)); }); m.count = list.length; m.castShadow = m.receiveShadow = true; stones.add(m); });
     g.add(inner, stones); g.userData.stones = stones; g.userData.inner = inner;
     return g;
   }

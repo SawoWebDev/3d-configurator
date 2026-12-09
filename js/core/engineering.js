@@ -59,6 +59,10 @@ function computeEngineering() {
   // heater takes the other front corner, also when the corner was picked by hand. Centre door: the picked side, else left.
   let resolvedHeaterSide = state.heaterPos === 'auto' ? 'left' : state.heaterPos;
   if (state.doorPos !== 'center') resolvedHeaterSide = state.doorPos === 'left' ? 'right' : 'left';
+  // The fixed SAWO plan decides (js/core/layout-pick.js): L-type plans put the heater beside the door, straight ones opposite it, etc.
+  { const planSide = typeof rlHeaterSide === 'function' ? rlHeaterSide() : null; if (planSide) resolvedHeaterSide = planSide; }
+  // Move Heater (user 2026-12-10): the heater was moved to the other side of the door, so it takes that side
+  { const hm = state.heaterMove; if (hm && hm.side && typeof heaterMoveKey === 'function' && hm.key === heaterMoveKey()) resolvedHeaterSide = hm.side; }
 
   // Capacity estimation
   const benchDepthM = 0.55;

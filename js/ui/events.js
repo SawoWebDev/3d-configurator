@@ -43,16 +43,92 @@ const PRESET_ON = 'preset-btn active py-2 px-2.5 rounded-lg text-left bg-cedar-5
 const PRESET_OFF = 'preset-btn py-2 px-2.5 rounded-lg text-left bg-studio-900 border border-studio-700 text-slate-300 hover:border-studio-500 transition';
 function renderPresetGrid() {
   document.getElementById('preset-heading').textContent = STYLE_LABEL[state.frontStyle] || 'Models';
+  // Dropdown of every real SAWO model of this room style (ROOM_MODELS, matched with its plan: js/core/layout-pick.js)
   const grid = document.getElementById('preset-grid');
-  grid.innerHTML = '';
-  Object.entries(SAWO_PRESETS).filter(([, p]) => p.style === state.frontStyle).forEach(([key, p]) => {
-    const b = document.createElement('button');
-    b.dataset.preset = key;
-    b.className = key === state.preset ? PRESET_ON : PRESET_OFF;
-    b.innerHTML = `<div class="text-xs font-semibold text-white">${p.label}</div><div class="text-[10px] font-mono text-slate-400">${p.width} × ${p.depth} × ${p.height} cm</div>`;
-    b.addEventListener('click', () => applyPreset(key));
-    grid.appendChild(b);
+  grid.className = '';
+  // The picker is re-drawn on every pick; remember if it was open (and its scroll) so it stays open for browsing
+  const prevPanel = grid.querySelector('.mdd.open .mdd-panel');
+  const keepOpen = !!prevPanel, keepScroll = prevPanel ? prevPanel.scrollTop : 0;
+  const type = state.frontStyle === 'door' ? 'standard' : state.frontStyle === 'glasswall' ? 'glassfront' : 'compact';
+  const presetOf = m => Object.keys(RL_PRESET_MODEL).find(k => RL_PRESET_MODEL[k] === m.id);
+  // Model picker (user, 2026-12-09: minimal). Closed: "1922MRL · 6+ people". Open: popover of code-only tiles,
+  // grouped by how many people fit. Styles: .mdd* in css/app.css. The panel uses the [hidden] attribute, so it stays shut even without app.css.
+  const groups = [['small', '1–3 people'], ['medium', '4–6 people'], ['large', '6+ people'], ['compact', 'Compact']];
+  const models = ROOM_MODELS.filter(m => m.t === type);
+  const cur = RL_MODEL_BY_ID[rlModelId()];
+  const catLabel = c => (groups.find(g => g[0] === c) || [, ''])[1];
+  const sub = cur ? catLabel(cur.cat) : 'Choose a model';
+  // Same room style and same list: update the picker in place (no re-draw), so an open list does not hide and re-show or jump (user 2026-12-10)
+  const liveRoot = grid.querySelector('.mdd');
+  if (liveRoot && grid.dataset.mddStyle === state.frontStyle) {
+    liveRoot.querySelector('.mdd-code').textContent = cur ? cur.c : 'Custom size';
+    const subEl = liveRoot.querySelector('.mdd-sub'), dotEl = liveRoot.querySelector('.mdd-dot');
+    if (subEl) subEl.textContent = sub; if (dotEl) dotEl.hidden = !sub;
+    liveRoot.querySelectorAll('.mdd-opt').forEach(o => { const on = o.dataset.key === state.preset; o.classList.toggle('on', on); o.setAttribute('aria-selected', on); });
+    return;
+  }
+  grid.dataset.mddStyle = state.frontStyle;
+  let html = '<div class="mdd">'
+    + '<button type="button" class="mdd-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="mdd-panel">'
+    + `<span class="mdd-code">${cur ? cur.c : 'Custom size'}</span>`
+    + (sub ? `<span class="mdd-dot" aria-hidden="true">·</span><span class="mdd-sub">${sub}</span>` : '')
+    + '<svg class="mdd-chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>'
+    + `<div class="mdd-panel" id="mdd-panel" role="listbox" aria-label="${STYLE_LABEL[state.frontStyle] || 'Models'}" hidden>`;
+  groups.forEach(([cat, label]) => {
+    const ms = models.filter(m => m.cat === cat && presetOf(m));
+    if (!ms.length) return;
+    html += `<div class="mdd-sec" role="group" aria-label="${label}"><div class="mdd-group" aria-hidden="true">${label}</div><div class="mdd-grid">`
+      + ms.map(m => { const k = presetOf(m), on = k === state.preset;
+        return `<button type="button" role="option" aria-selected="${on}" tabindex="-1" class="mdd-opt${on ? ' on' : ''}" data-key="${k}">${m.c}</button>`; }).join('')
+      + '</div></div>';
   });
+  html += '</div></div>';
+  grid.innerHTML = html;
+  const root = grid.querySelector('.mdd'), trig = root.querySelector('.mdd-trigger'), panel = root.querySelector('.mdd-panel');
+  const opts = [...panel.querySelectorAll('.mdd-opt')];
+  const setOpen = (o, focusTrig) => {
+    panel.hidden = !o; trig.setAttribute('aria-expanded', o); root.classList.toggle('open', o);
+    if (o) { const t = panel.querySelector('.mdd-opt.on') || opts[0]; if (t) { t.focus({ preventScroll: true }); panel.scrollTop = t.offsetTop - (panel.clientHeight - t.offsetHeight) / 2; } panel.scrollIntoView({ block: 'nearest' }); }
+    else if (focusTrig) trig.focus();
+  };
+  root._mddClose = focusTrig => setOpen(false, focusTrig);
+  if (keepOpen) { setOpen(true); panel.scrollTop = keepScroll; }
+  trig.addEventListener('click', () => setOpen(panel.hidden));
+  trig.addEventListener('keydown', e => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && panel.hidden) { e.preventDefault(); setOpen(true); } });
+  panel.addEventListener('click', e => {
+    const b = e.target.closest('.mdd-opt'); if (!b) return;
+    e._mddInside = true;   // the tile is replaced by the re-draw, so the outside-click handler must not treat this click as outside
+    selectModel(b.dataset.key);   // re-draws the picker; it re-opens itself (keepOpen) and stays open until a click outside / Esc
+  });
+  // Arrow keys move through the tiles (3 per row), Home/End jump; Enter/Space pick (native button)
+  panel.addEventListener('keydown', e => {
+    const i = opts.indexOf(document.activeElement); if (i < 0) return;
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key];
+    let j = null;
+    if (step) j = Math.max(0, Math.min(opts.length - 1, i + step));
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = opts.length - 1;
+    else if (e.key === 'Tab') { setOpen(false); return; }
+    if (j === null) return;
+    e.preventDefault(); opts[j].focus(); opts[j].scrollIntoView({ block: 'nearest' });
+  });
+  if (!window._mddBound) {
+    window._mddBound = true;
+    document.addEventListener('click', e => { if (e._mddInside) return; document.querySelectorAll('.mdd.open').forEach(r => { if (!r.contains(e.target)) r._mddClose(false); }); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.mdd.open').forEach(r => r._mddClose(true)); });
+  }
+}
+// Picks a model from the dropdown: size, bench layout and heater come from the model; the door goes to a side it has a plan for
+function selectModel(key) {
+  applyPreset(key);
+  const m = RL_MODEL_BY_ID[RL_PRESET_MODEL[key]];
+  if (!m) return;
+  const sides = rlModelDoorSides(m);
+  if (sides.size && !sides.has(state.doorPos)) {
+    const to = ['right', 'left', 'center'].find(s => sides.has(s));
+    const b = document.querySelector(`.doorpos-btn[data-doorpos="${to}"]`);
+    if (b) b.click();
+  }
 }
 function applyPreset(key) {
   const p = SAWO_PRESETS[key];
@@ -229,20 +305,10 @@ document.querySelectorAll('.lampwall-btn').forEach(btn => {
     buildSauna();
   });
 });
-// Backrest LED backlight: on / off rebuilds; brightness is live (no rebuild)
+// Backrest LED backlight: on / off rebuilds (brightness / aura are fixed: state.backLedLevel 60, backLedAura 50)
 document.getElementById('inp-backled-toggle').addEventListener('change', e => {
   state.backLed = e.target.checked;
   buildSauna();
-});
-document.getElementById('inp-backled-dim').addEventListener('input', e => {
-  state.backLedLevel = Number(e.target.value);
-  document.getElementById('val-backled').textContent = state.backLedLevel;
-  applyBackLed();
-});
-document.getElementById('inp-backled-aura').addEventListener('input', e => {
-  state.backLedAura = Number(e.target.value);
-  document.getElementById('val-backled-aura').textContent = state.backLedAura;
-  applyBackLed();
 });
 document.getElementById('inp-lamp-toggle').addEventListener('change', e => {   // Light Position switch: light fitting on the wall or not
   state.lampShow = e.target.checked;
@@ -273,9 +339,10 @@ document.getElementById('inp-led-dim').addEventListener('input', e => {
 });
 
 // Door handle finish
-document.querySelectorAll('.handle-btn').forEach(btn => {
+const setHandleSwatch = key => document.querySelectorAll('.hfin-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.handle === key));
+document.querySelectorAll('.hfin-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    setActiveGroup('.handle-btn', btn, LAMP_ON, LAMP_OFF);
+    setHandleSwatch(btn.dataset.handle);
     state.handleFinish = btn.dataset.handle;
     buildSauna();
   });
@@ -326,7 +393,7 @@ document.getElementById('chk-shadows').addEventListener('change', e => {
   state.shadows = e.target.checked;
   applyShadows();
 });
-applyShadows();                                   // start with the default (off)
+applyShadows();                                   // start with the default (on)
 document.getElementById('chk-dims').addEventListener('change', e => {
   state.showDims = e.target.checked;
   buildSauna();
@@ -341,7 +408,7 @@ document.getElementById('btn-reset').addEventListener('click', () => {
     preset: 'G1922', width: 223, depth: 185, height: 212,
     frontStyle: 'glasswall', doorPos: 'center', orientation: 'horizontal', sideWindow: 'none', stoneStyle: 'split',
     species: 'hemlock', benchWood: 'aspen', benchStyle: 'classic', benchLayout: 'llower',
-    shadows: false, ledOn: false, lampShow: false, backLed: true, backLedLevel: 70, backLedAura: 60, ledIntensity: 85, lampFinish: 'golden', lampWall: 'auto', lampShift: 0, ventShow: false, ventWall: 'auto', ventShift: 0, handleFinish: 'natural', heaterId: 'sawo30_nb', heaterSeriesFilter: 'all', heaterPos: 'auto',
+    shadows: true, ledOn: false, lampShow: false, backLed: true, backLedLevel: 60, backLedAura: 50, ledIntensity: 85, lampFinish: 'golden', lampWall: 'auto', lampShift: 0, ventShow: false, ventWall: 'auto', ventShift: 0, handleFinish: 'natural', heaterId: 'sawo30_nb', heaterSeriesFilter: 'all', heaterPos: 'auto',
     cutaway: false, showDims: true, cameraMode: 'orbit',
     accSet: 'none', accVariant: 'natural', accHidden: {}, accMoved: {}, accRot: {}, heaterMove: null, heaterGuard: false, heaterFinish: 'steel', nordexFinish: 'black',
     scenery: 'studio', doorOpen: false
@@ -361,15 +428,12 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   document.getElementById('inp-led-toggle').checked = false;
   document.getElementById('inp-lamp-toggle').checked = false;
   document.getElementById('inp-backled-toggle').checked = true;
-  document.getElementById('inp-backled-dim').value = 70;
-  document.getElementById('val-backled').textContent = 70;
-  document.getElementById('inp-backled-aura').value = 60;
-  document.getElementById('val-backled-aura').textContent = 60;
-  setActiveGroup('.handle-btn', document.querySelector('.handle-btn[data-handle="natural"]'), LAMP_ON, LAMP_OFF);
+  syncFixtureSubs();
+  setHandleSwatch('natural');
   document.getElementById('inp-lamp-shift').value = 0;
   document.getElementById('chk-cutaway').checked = false;
   document.getElementById('chk-dims').checked = true;
-  document.getElementById('chk-shadows').checked = false;
+  document.getElementById('chk-shadows').checked = true;
   applyShadows();
   setActiveGroup('.stone-btn', document.querySelector('.stone-btn[data-stone="split"]'), ['active', 'bg-studio-800', 'border-cedar-500/70', 'text-white'], ['bg-studio-900', 'border-studio-700', 'text-slate-400']);
   setActiveGroup('.doorpos-btn', document.querySelector('.doorpos-btn[data-doorpos="center"]'), ['active', 'bg-studio-800', 'border-cedar-500/70', 'text-white'], ['bg-studio-900', 'border-studio-700', 'text-slate-400']);
@@ -426,3 +490,16 @@ document.getElementById('btn-download-json').addEventListener('click', () => {
   a.click();
   URL.revokeObjectURL(url);
 });
+
+// Fixtures tab: a switch's sliders / buttons show only while that switch is on (Backrest LED, Sauna Light, Light Position + Shade Finish, Air Vent)
+function syncFixtureSubs() {
+  document.querySelectorAll('[data-fx-sub]').forEach(el => {
+    const t = document.getElementById(el.dataset.fxSub);
+    el.classList.toggle('hidden', !(t && t.checked));
+  });
+}
+document.querySelectorAll('[data-fx-sub]').forEach(el => {
+  const t = document.getElementById(el.dataset.fxSub);
+  if (t) t.addEventListener('change', syncFixtureSubs);
+});
+syncFixtureSubs();

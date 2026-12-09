@@ -535,6 +535,7 @@ function buildSauna() {
   // Heater footprint (local x = width, local z = depth); wall heaters hang on the heater-side wall, facing the room
   const hShape = selectedHeater.shape;
   const wallHeater = hShape.startsWith('wall_') || hShape === 'fire_wall';
+  const standsOnFloor = hShape === 'wall_tower_nb' || hShape === 'wall_sawo30_nb';   // wall-fixed, but standing on feet: sunk into the raised floor
   const hiddenHeater = hShape === 'wall_hidden';   // SAWO HES-MN: built into the back wall, only the grille shows (compact rooms)
   const heaterBack = layout === 'sides';        // 2022MD plan: the heater hangs on the middle of the back wall, benches on both side walls
   const s30W = state.heaterGuard ? SAWO30_GUARD.r * 2 + 0.01 : sawo30Diameter(eng.activeHeaterKw) + 0.02;   // SAWO30 Round: casing, or the guard rail
@@ -545,13 +546,15 @@ function buildSauna() {
   const fpL = ({ tower_phoenix_round: [phxFoot + 0.10, phxFoot + 0.16], tower_nb_round: [tnbFoot + 0.10, tnbFoot + 0.16], tower_nb_corner: [tnbCorner, tnbCorner], tower_cubos_nb: [0.29 + 2 * (cubA - 0.05), 0.29 + 2 * (cubA - 0.02)], tower_round: [s30W, s30W], tower_round_nb: [nbD + 0.10, nbD + 0.16], tower_corner_nb: [SAWO30_CORNER_R, SAWO30_CORNER_R], tower_corner_aries: [ARIES_CORNER_FP, ARIES_CORNER_FP], tower_aries: [0.31, 0.31], fire_round: [0.35, 0.35], tower_cubos: [0.37, 0.37],
                  floor_box: [0.40, 0.36], floor_nordex: [0.40, 0.45], wall_tower_nb: [0.39, 0.24], wall_hidden: [HELIUS_MINI.W, HELIUS_MINI.D], wall_sawo30_nb: [nbD + 0.02, nbD / 2 + 0.03], wall_mini: [0.28, 0.18] })[hShape] || [0.40, 0.25];
   // Nordex Floor: back against the heater-side wall, badge face toward the room, in every front style (user, 2026-12-08)
-  const hSideways = wallHeater || hShape === 'floor_nordex' || hShape === 'tower_cubos_nb';   // controls toward the room
+  const hSideways = wallHeater || hShape === 'floor_nordex' || hShape === 'tower_cubos_nb' || ['tower_phoenix_round', 'tower_nb_round', 'tower_round_nb', 'tower_round'].includes(hShape);   // controls / badge toward the room, not toward the door (user 2026-12-10: Phoenix, Tower Round NB, SAWO30 Round (NB) turn like the Cubos NB)
   const hBaseX = hSideways && !heaterBack ? fpL[1] : fpL[0], hBaseZ = hSideways && !heaterBack ? fpL[0] : fpL[1];
   // Move Heater (js/modules/heater-move.js): saved spot + turn, used only while the set-up it was made in is unchanged
-  const heaterSig = [hShape, hSign, layout, doorSign, W.toFixed(2), D.toFixed(2)].join('|');
-  const hMoved = state.heaterMove && state.heaterMove.sig === heaterSig && hShape !== 'tower_corner_nb' && hShape !== 'tower_nb_corner' ? state.heaterMove : null;   // the Corner NB stays in its corner
-  const ariesWall = hShape === 'tower_corner_aries';   // Aries Corner NB: default = usual heater spot, one back plate flat on the heater-side wall (user, 2026-12-09); then it can be moved and turned like any floor heater
-  const hRound = /round|aries/.test(hShape) && !ariesWall;                    // a round heater has the same footprint at every angle
+  const heaterSigFor = sg => [hShape, sg, layout, doorSign, W.toFixed(2), D.toFixed(2)].join('|');
+  const heaterSig = heaterSigFor(hSign);
+  const hMoved = state.heaterMove && state.heaterMove.sig === heaterSig && hShape !== 'tower_corner_nb' && hShape !== 'tower_nb_corner' && hShape !== 'tower_corner_aries' ? state.heaterMove : null;   // the Corner NB stays in its corner
+  const ariesWall = false;   // Aries Corner NB now stands in the room corner like the corner heaters (user 2026-12-10)
+  const ariesCorner = hShape === 'tower_corner_aries';   // Aries Corner NB: default = usual heater spot, one back plate flat on the heater-side wall (user, 2026-12-09); then it can be moved and turned like any floor heater
+  const hRound = /round|aries/.test(hShape) && !ariesWall && !ariesCorner;                    // a round heater has the same footprint at every angle
   const hRy = (hMoved && !wallHeater && hMoved.ry) || 0;        // extra turn from the user (radians); wall heaters hang flat
   const hCos = Math.abs(Math.cos(hRy)), hSin = Math.abs(Math.sin(hRy));
   const hAlongX = hRound ? hBaseX : hCos * hBaseX + hSin * hBaseZ;   // footprint box of the (turned) heater
@@ -559,8 +562,8 @@ function buildSauna() {
   // SAWO top view: full-width back benches with the heater in front of them, in every layout and every room size (user,
   // 2026-12-08). Where the usual depths would run into the heater, make the benches shallower (heater 2 cm off the front,
   // 3 cm off the bench). Two benches stay two benches: at the 100 cm minimum depth they are about 27 + 11 cm visible.
-  const cornerBack = hShape === 'tower_corner_nb' || hShape === 'tower_nb_corner';
-  const cornerGap = hShape === 'tower_nb_corner' ? 0.014 : 0.004;   // corner heater origin: Tower Corner NB sits on the cladding's inner face (measured by ray: 14 mm inside the room edge)               // SAWO30 Corner NB stands in the back corner, so it takes no room in front of the benches
+  const cornerBack = hShape === 'tower_corner_nb' || hShape === 'tower_nb_corner' || ariesCorner;
+  const cornerGap = hShape === 'tower_nb_corner' ? 0.014 : ariesCorner ? 0 : 0.004;   // Aries module already has its 41 mm bracket gap;   // corner heater origin: Tower Corner NB sits on the cladding's inner face (measured by ray: 14 mm inside the room edge)               // SAWO30 Corner NB stands in the back corner, so it takes no room in front of the benches
   const benchRoom = D - (cornerBack ? 0 : hAlongZ) - 0.05;
   const frontFit = !cornerBack && !heaterBack && !hiddenHeater && upperD + lowerVis > D - hAlongZ - 0.10 && benchRoom >= 0.37;
   if (frontFit) {
@@ -589,8 +592,24 @@ function buildSauna() {
   if (wallHeater || cornerBack || heaterBack) { hxLo = hxHi = heaterX0; }      // corner heaters cannot be moved
   hxLo = Math.min(hxLo, heaterX0); hxHi = Math.max(hxHi, heaterX0);
   const hzHi = cornerBack || heaterBack ? heaterZ0 : Math.max(heaterZ0, halfD - 0.03 - hAlongZ / 2), hzLo = cornerBack || heaterBack ? heaterZ0 : Math.min(lowerFrontZ + 0.04 + hAlongZ / 2, heaterZ0);
-  const heaterX = hMoved ? clamp(hMoved.x, hxLo, hxHi) : heaterX0;
-  const heaterZ = hMoved ? clamp(hMoved.z, hzLo, hzHi) : heaterZ0;
+  // Move Heater (user 2026-12-10): only left / right along the floor in front of the benches, never in front of the door, and only
+  // for the straight plans (L-type, Middle-L, side-bench and compact plans leave no free spot: the option is hidden there).
+  // hZones = the x ranges (heater centre) left and right of the door; the heater may stand in either one.
+  let hZones = [];
+  if (RL_FAMILY[layout] === 'straight' && !wallHeater && !cornerBack && !heaterBack && !hiddenHeater) {
+    const lo = -halfW + 0.05 + hAlongX / 2, hi = halfW - 0.05 - hAlongX / 2;
+    hZones = accFront ? [[lo, accFront.doorCx - accFront.doorW / 2 - hAlongX / 2], [accFront.doorCx + accFront.doorW / 2 + hAlongX / 2, hi]] : [[lo, hi]];
+    hZones = hZones.filter(z => z[1] >= z[0]);
+    if (!hZones.some(z => heaterX0 >= z[0] - 1e-6 && heaterX0 <= z[1] + 1e-6)) hZones.push([heaterX0, heaterX0]);   // the plan's own spot always stays valid
+  }
+  const hMoveOk = hZones.length >= 2 || (hZones.length === 1 && hZones[0][1] - hZones[0][0] > 0.10);
+  const hSnap = x => { let best = x, bd = Infinity; hZones.forEach(([a, b]) => { const c = clamp(x, a, b), d = Math.abs(c - x); if (d < bd) { bd = d; best = c; } }); return best; };
+  hxLo = Math.min(heaterX0, ...hZones.map(z => z[0])); hxHi = Math.max(heaterX0, ...hZones.map(z => z[1]));
+  const heaterX = hMoved && hMoveOk ? hSnap(hMoved.x) : heaterX0;
+  const heaterZ = heaterZ0;
+  { const mvChk = document.getElementById('chk-moveheater');      // show the Move Heater switch only where the heater can go somewhere
+    if (mvChk) { mvChk.disabled = !hMoveOk; const lbl = mvChk.closest('label'); if (lbl) lbl.style.display = hMoveOk ? '' : 'none';
+      if (!hMoveOk && mvChk.checked) { mvChk.checked = false; mvChk.dispatchEvent(new Event('change')); } } }
   const heaterRotY = (hiddenHeater ? 0 : heaterBack ? (wallHeater && hShape !== 'wall_tower_nb' && hShape !== 'wall_sawo30_nb' ? Math.PI : 0)    // face the room (+Z)
     : hShape === 'wall_tower_nb' || hShape === 'wall_sawo30_nb' ? -hSign * Math.PI / 2 : wallHeater ? hSign * Math.PI / 2 : hSideways ? -hSign * Math.PI / 2 : 0) + hRy;
   const hz0 = cornerBack || hiddenHeater ? frontWallZ : heaterZ - hAlongZ / 2 - (frontFit ? 0.02 : 0.04);   // heater zone incl. air gap (corner heater: nothing in front of the benches)
@@ -784,11 +803,12 @@ function buildSauna() {
   // I. AUTHENTIC SAWO ELECTRIC HEATERS (MATCHING SAWO.COM PRODUCT DESIGNS)
   // -----------------------------------------------------------------------
   const heaterGroup = new THREE.Group();
-  const heaterBaseY = wallHeater && !hiddenHeater ? 0.04 : SUB_TOP + PIT_BOARD;   // floor heaters stand on the boards at the bottom of the opening
+  // Tower Wall NB and SAWO30 Wall NB stand on feet like floor heaters: they get the same opening with boards at the bottom (user, 2026-12-09)
+  const heaterBaseY = wallHeater && !hiddenHeater && !standsOnFloor ? 0.04 : SUB_TOP + PIT_BOARD;   // floor heaters stand on the boards at the bottom of the opening
   heaterGroup.position.set(heaterX, heaterBaseY, heaterZ);
   heaterGroup.rotation.y = heaterRotY;            // wall heaters: back against the side wall, controls toward the room
   heaterGroup.name = 'heater';
-  window.heaterMoveInfo = { group: heaterGroup, sig: heaterSig, defX: heaterX0, defZ: heaterZ0, x: heaterX, z: heaterZ, xr: [hxLo, hxHi], zr: [hzLo, hzHi], ax: hAlongX, az: hAlongZ, ry: hRy, bx: hBaseX, bz: hBaseZ, round: hRound, wall: wallHeater };
+  window.heaterMoveInfo = { zones: hZones, moveOk: hMoveOk, hSign, sigFlip: heaterSigFor(-hSign), key: heaterMoveKey(), group: heaterGroup, sig: heaterSig, defX: heaterX0, defZ: heaterZ0, x: heaterX, z: heaterZ, xr: [hxLo, hxHi], zr: [hzLo, hzHi], ax: hAlongX, az: hAlongZ, ry: hRy, bx: hBaseX, bz: hBaseZ, round: hRound, wall: wallHeater };
 
   // Natural grey sauna stones (js/core/stones.js); style picked in the Heaters tab
   const stoneStyle = state.stoneStyle || 'rounded';
@@ -972,7 +992,7 @@ function buildSauna() {
   // rectangle that turns with the heater. Size = everything the heater has below 30 cm, plus a gap. No frame round it.
   const holeGap = 0.045;
   let hole = null;                              // outline of the opening: convex polygon of [x, z] in room space
-  if (!wallHeater) {
+  if (!wallHeater || standsOnFloor) {
     const low = new THREE.Box3(), part = new THREE.Box3();
     heaterGroup.position.set(0, 0, 0); heaterGroup.rotation.y = 0; heaterGroup.updateMatrixWorld(true);
     heaterGroup.traverseVisible(o => {
@@ -990,7 +1010,7 @@ function buildSauna() {
       const hc = Math.cos(heaterRotY), hs = Math.sin(heaterRotY);
       hole = local.map(([x, z]) => [heaterX + hc * x + hs * z, heaterZ - hs * x + hc * z]);
       if (cornerBack) {          // quarter-circle opening in the corner (not a square sticking into the walls)
-        const ax = heaterX + hSign * hBaseX / 2, az = heaterZ - hBaseZ / 2, rr = (hShape === 'tower_nb_corner' ? TOWERNB_CORNER_R : SAWO30_CORNER_R) + holeGap;
+        const ax = heaterX + hSign * hBaseX / 2, az = heaterZ - hBaseZ / 2, rr = (hShape === 'tower_nb_corner' ? TOWERNB_CORNER_R : ariesCorner ? ARIES_CORNER_FP : SAWO30_CORNER_R) + holeGap;
         hole = [[ax, az], ...Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI / 2; return [ax - hSign * rr * Math.cos(a), az + rr * Math.sin(a)]; })]
           .map(([x, z]) => [clamp(x, -floorX, floorX), Math.max(z, -floorZ)]);
       }
@@ -1101,4 +1121,5 @@ function buildSauna() {
   }
 
   updateTelemetryUI(eng);
+  if (typeof renderTopView === 'function') renderTopView(); if (typeof syncHeaterTab === 'function') syncHeaterTab();   // 2D top view, js/ui/top-view.js
 }

@@ -2056,18 +2056,26 @@ function renderAccessoryUI() {
       <img src="${ACC_IMG_DIR}${s.img.natural}" alt="${s.name}" loading="lazy" class="h-[72px] w-full object-cover rounded-lg border border-studio-800" />
       <div class="mt-1.5 text-xs font-semibold">${s.name}</div>
     </button>`).join('');
-  document.getElementById('acc-set-list').innerHTML = noneCard + cards;
+  const accList = document.getElementById('acc-set-list'), accPanel = document.getElementById('acc-detail-panel');
+  accList.after(accPanel);                       // park the panel outside the list before it is rebuilt
+  accList.innerHTML = noneCard + cards;
 
   const detail = document.getElementById('acc-detail');
   document.getElementById('acc-preview-card').classList.toggle('hidden', !set);
+  accPanel.classList.toggle('hidden', !set);
   if (!set) { detail.classList.add('hidden'); return; }
   detail.classList.remove('hidden');
+  {                                              // finish colours + tick boxes sit under the clicked set (after the end of its grid row)
+    const btns = [...accList.querySelectorAll('.acc-set-btn')], i = btns.findIndex(b => b.dataset.accset === state.accSet);
+    const rowEnd = i % 2 === 0 && btns[i + 1] ? btns[i + 1] : btns[i];
+    if (rowEnd) rowEnd.after(accPanel);
+  }
 
   const variants = Object.keys(set.img);
   const varRow = document.getElementById('acc-variant-row');
   varRow.classList.toggle('hidden', variants.length < 2);
   document.getElementById('acc-variant-btns').innerHTML = variants.map(v => `
-    <button data-accvar="${v}" class="py-1.5 rounded-lg text-xs font-medium border transition ${variant === v ? 'bg-studio-800 border-cedar-500/70 text-white' : 'bg-studio-900 border-studio-700 text-slate-400 hover:text-white'}">${v === 'black' ? 'Black' : 'Natural'}</button>`).join('');
+    <button data-accvar="${v}" class="accvar-btn" aria-pressed="${variant === v}"><i class="fx-swatch ${v === 'black' ? 'fx-swatch-black' : 'fx-swatch-hnat'}"></i>${v === 'black' ? 'Black' : 'Natural'}</button>`).join('');
 
   document.getElementById('acc-preview').src = ACC_IMG_DIR + set.img[variant];
   document.getElementById('acc-preview-name').textContent = set.name + (variant === 'black' ? ' · Black' : '');

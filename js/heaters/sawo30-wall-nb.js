@@ -30,6 +30,7 @@ const buildSawo30WallNBHeater = (() => {
     { tops: [0, 1, 2, 3, 4, 5, 6].map(i => 1.280 - 0.0739 * i), clip: [BANDS.middle[1], BANDS.top[0]], shift: -0.75 },
     { tops: [0, 1, 2, 3, 4, 5, 6].map(i => 0.751 - 0.0750 * i), clip: [BANDS.bottom[1], BANDS.middle[0]], shift: 0.75 },
   ];
+  const LIP_OFF = 0.020;                                      // top guard: how far in front of the wall plate it stands
   const ARC = Math.PI / 2, KNOB_A = 27 * Math.PI / 180;      // half circle = +-90 degrees about +Z
 
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -93,7 +94,7 @@ const buildSawo30WallNBHeater = (() => {
           else {                                                          // lying pair of slots
             const mid = T - HOLE / 2;
             P.add(c - step / 2 + half, c + step / 2 - half, lo(mid - BAR / 2), hi(mid + BAR / 2));
-            if (k === 4 && row === 0 && shift < 0) P.add(c - step / 2 + half, c + step / 2 - half, mid + BAR / 2, y1);   // plate with the SAWO name
+            // tile 4 of the top row: the plate with the SAWO name is built apart in buildTower (the letters are cut through it)
           }
         }
       });
@@ -104,11 +105,25 @@ const buildSawo30WallNBHeater = (() => {
   // ---- the flat back plate against the wall: full width, a little higher than the stone rim, slanted cover on top (as in the photo)
   function wallPlates(g, R, mat) {
     const T = 0.0022, dark = new THREE.MeshStandardMaterial({ color: 0x232326, roughness: 0.8, metalness: 0.2 });
-    const y0 = BANDS.bottom[0], top = H + 0.055;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2 * R, top - y0, T), [mat, mat, mat, mat, dark, mat]);   // face to the room (+Z) is the dark inside
-    back.position.set(0, (y0 + top) / 2, T / 2); back.castShadow = back.receiveShadow = true; g.add(back);
-    const cover = new THREE.Mesh(new THREE.BoxGeometry(2 * R, 0.0022, R * 0.55), mat);    // slanted top shield, high at the wall, falls to the front
-    cover.position.set(0, top - 0.020, R * 0.275); cover.rotation.x = 0.28; cover.castShadow = cover.receiveShadow = true; g.add(cover);
+    const y0 = BANDS.bottom[0], top = H + 0.048;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2 * R, H - y0, T), [mat, mat, mat, mat, dark, mat]);   // inside the casing: face to the room (+Z) is the dark inside
+    back.position.set(0, (y0 + H) / 2, T / 2); back.castShadow = back.receiveShadow = true; g.add(back);
+    // the guard stands a little in front of the wall plate (LIP_OFF), rising from inside the casing; its width fits the rim there
+    const yIn = H - 0.040, wIn = 2 * Math.sqrt(R * R - (LIP_OFF + T) * (LIP_OFF + T)) - 0.004;
+    const up = new THREE.Mesh(new THREE.BoxGeometry(wIn, top - yIn, T), mat);                                 // plain steel on both faces
+    up.position.set(0, (yIn + top) / 2, LIP_OFF + T / 2); up.castShadow = up.receiveShadow = true; g.add(up);
+    // rolled top edge (as on the drawing): the plate goes straight up, then bends forward into a short lip
+    // then a flat lip runs on slanted up and forward over the stones (about 45 degrees)
+    const rc = 0.013, a0 = Math.PI, a1 = Math.PI * 3 / 4, L = 0.042, sh = new THREE.Shape();
+    const pt = (a, r) => [LIP_OFF + rc + r * Math.cos(a), top + r * Math.sin(a)], dir = [Math.sin(a1), -Math.cos(a1)];   // tangent at the arc end
+    sh.moveTo(...pt(a0, rc));
+    for (let i = 1; i <= 24; i++) sh.lineTo(...pt(a0 + (a1 - a0) * i / 24, rc));
+    { const [z, y] = pt(a1, rc); sh.lineTo(z + L * dir[0], y + L * dir[1]); }
+    { const [z, y] = pt(a1, rc - T); sh.lineTo(z + L * dir[0], y + L * dir[1]); }
+    for (let i = 24; i >= 0; i--) sh.lineTo(...pt(a0 + (a1 - a0) * i / 24, rc - T));
+    const curl = new THREE.ExtrudeGeometry(sh, { depth: wIn, bevelEnabled: false, curveSegments: 1 });
+    curl.rotateY(-Math.PI / 2); curl.translate(wIn / 2, 0, 0);               // profile in (z, y), extruded along the wall (X)
+    const lip = new THREE.Mesh(curl, mat); lip.castShadow = lip.receiveShadow = true; g.add(lip);
   }
 
   // ---- quarter-circle solid (base drum, dark core): radius r, from y0 to y1, apex = the room corner
@@ -197,11 +212,12 @@ const buildSawo30WallNBHeater = (() => {
     const curved = (w, h, y, r, mat, c = 0) => { const a = w / r; add(g, new THREE.CylinderGeometry(r, r, h, 32, 1, true, c - a / 2, a), mat, 0, y, 0).castShadow = false; };
     curved(0.058, 0.0375, 0.104, Rd + 0.0006, M.screw);
     curved(0.055, 0.0344, 0.104, Rd + 0.0012, new THREE.MeshBasicMaterial({ map: shared.badge, color: black ? 0xdddddd : 0xf2f2f2, toneMapped: false }));
-    // SAWO name on the top band of the casing
-    curved(0.064, 0.0213, 1.2668, R + 0.0004, new THREE.MeshStandardMaterial({
-      map: shared.word, color: black ? 0x55565c : 0x141416, transparent: true, depthWrite: false,
-      roughness: black ? 0.28 : 0.5, metalness: black ? 0.8 : 0.2,
-    }), 0);                                                           // on the plate tile in the middle (tile 4 of 7)
+    // SAWO name on the top band: the letters are holes cut through the plate tile in the middle (tile 4 of 7), the stones show through
+    { const step = 2 * ARC / 7, half = BAR / 2 / R, a = step - 2 * half;
+      const y0 = HALVES[0].tops[0] - HOLE / 2 + BAR / 2, y1 = Math.min(HALVES[0].tops[0], BANDS.top[0]), w = a * R;
+      const holed = new THREE.MeshStandardMaterial({ color: M.case.color, metalness: M.case.metalness, roughness: M.case.roughness, envMapIntensity: M.case.envMapIntensity,
+        alphaMap: wordMask(w, y1 - y0, 0.064, 0.0213, (y0 + y1) / 2 - 1.2668), alphaTest: 0.5, side: THREE.DoubleSide });
+      [R, R - 0.0022].forEach(rr => add(g, new THREE.CylinderGeometry(rr, rr, y1 - y0, 24, 1, true, -a / 2, a), holed, 0, (y0 + y1) / 2, 0)); }
 
     // ---- inside: heating elements and the stone spacer (seen with the stones off, as on the drawing)
     const tube = new THREE.MeshStandardMaterial({ color: 0xa9acb2, metalness: 0.9, roughness: 0.35 });
@@ -231,7 +247,7 @@ const buildSawo30WallNBHeater = (() => {
       const sx = s * (1.05 + r() * 0.35), sy = s * (0.62 + r() * 0.22), sz = s * (0.78 + r() * 0.22);
       const max = R - 0.005 - Math.max(sx, sz) * 1.06, d = Math.hypot(x, z);   // nothing pokes through the casing
       if (y < H + 0.020 && d > max) { x *= max / d; z *= max / d; }
-      if (y < H + 0.020) z = Math.max(z, Math.max(sx, sz) * 0.95 + 0.004);   // and nothing pokes through the back plate
+      if (y < H + 0.020) z = Math.max(z, Math.max(sx, sz) * 0.95 + 0.004 + (y > H - 0.075 ? LIP_OFF : 0));   // and nothing pokes through the back plate / the guard
       dummy.position.set(x, y, z); dummy.scale.set(sx, sy, sz);
       dummy.rotation.set((r() - .5) * 1.6, Math.atan2(x, z) + Math.PI / 2 + (r() - .5) * 2.6, (r() - .5) * 1.6); dummy.updateMatrix();
       const deep = y < H - 0.02 ? Math.min(1, Math.max(0, (R - Math.hypot(x, z) - 0.032) / 0.05)) : 0;
@@ -246,13 +262,13 @@ const buildSawo30WallNBHeater = (() => {
         place(rad * Math.sin(th), y + (r() - .5) * jy, rad * Math.cos(th), size * (0.85 + r() * 0.3));
       }
     };
-    for (let layer = 0, y = DRUM[1] + 0.03; y < H - 0.02; layer++, y += 0.0305) {
+    for (let layer = 0, y = DRUM[1] + 0.03; y < H - 0.05; layer++, y += 0.0305) {
       for (let rad = R - 0.034, k = 0; rad > 0.05 && k < 5; rad -= 0.040, k++) ringOf(rad, y, 0.0232, 0.034, (layer % 2) * 0.5 + k * 0.3);
     }
     // top heap
-    [[H - 0.014, 1.0], [H + 0.010, 0.86], [H + 0.028, 0.62]].forEach(([y, f], layer) => {
-      for (let rad = (R - 0.034) * f; rad > 0.05; rad -= 0.040) ringOf(rad, y, 0.0248, 0.022, layer * 0.5);
-      place((r() - .5) * 0.02, y + 0.006, R * 0.40 + (r() - .5) * 0.02, 0.028);
+    // wall model: the slanted cover sits right above the rim, so the stones stay level with the rim (no heap poking through)
+    [[H - 0.034, 1.0]].forEach(([y, f], layer) => {
+      for (let rad = (R - 0.034) * f; rad > 0.05; rad -= 0.040) ringOf(rad, y, 0.0215, 0.012, layer * 0.5);
     });
     lists.forEach((list, i) => {
       const m = new THREE.InstancedMesh(shapes[i], roughStoneMaterial(shared.stone), list.length);
@@ -264,6 +280,26 @@ const buildSawo30WallNBHeater = (() => {
 
     g.add(inner, stones);
     return g;
+  }
+
+  // ---- mask for the plate with the SAWO name: white = steel, black = the cut-out letters (alphaMap reads the green channel)
+  // plate w x h metres, word ww x wh metres, word centre dy below the plate centre
+  function wordMask(w, h, ww, wh, dy) {
+    const px = 2048, c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * h / w);
+    const ctx = c.getContext('2d'), t = new THREE.CanvasTexture(c);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    const img = new Image();
+    img.onload = () => {
+      const k = px / w, iw = ww * k, ih = wh * k, x0 = (c.width - iw) / 2, y0 = (c.height - ih) / 2 + dy * k;
+      const tmp = document.createElement('canvas'); tmp.width = c.width; tmp.height = c.height;
+      const tc = tmp.getContext('2d'); tc.drawImage(img, x0, y0, iw, ih);
+      const src = tc.getImageData(0, 0, c.width, c.height), out = ctx.getImageData(0, 0, c.width, c.height);
+      for (let i = 0; i < src.data.length; i += 4) { const v = 255 - src.data[i + 3]; out.data[i] = out.data[i + 1] = out.data[i + 2] = v; }
+      ctx.putImageData(out, 0, 0); t.needsUpdate = true;
+    };
+    img.src = WORD;
+    t.anisotropy = 8;
+    return t;
   }
 
   function setup() {

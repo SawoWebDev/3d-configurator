@@ -97,9 +97,36 @@
   aside [class*="bg-cedar-500/"], aside [class*="bg-cedar-400"] { background-color: rgba(255,233,209,0.28) !important; }
   aside [class*="border-cedar-500"] { border-color: rgba(255,233,209,0.85) !important; }
   header .bg-gradient-to-br { background: rgba(255,255,255,0.22) !important; box-shadow: none !important; }
+  header { height: 46px !important; }
   header #btn-open-bom { background: #fff8f0 !important; box-shadow: 0 2px 8px rgba(0,0,0,0.18) !important; }
   header #btn-open-bom, header #btn-open-bom * { color: #74491f !important; }
   header #btn-open-bom:hover { background: #ffffff !important; }
+  /* Fixtures switches: clear on / off on the brown panel (cream track + brown knob when ON) */
+  .fx-switch { position: relative; width: 2.5rem; height: 1.4rem; border-radius: 9999px; background: rgba(40,20,6,0.55); border: 1px solid rgba(255,233,209,0.45); transition: background .15s, border-color .15s; flex-shrink: 0; }
+  .fx-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 1rem; height: 1rem; border-radius: 9999px; background: #e7d2bb; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transition: transform .15s, background .15s; }
+  input:checked + .fx-switch { background: #ffe9d1; border-color: #ffffff; }
+  input:checked + .fx-switch::after { transform: translateX(1.1rem); background: #7a4a24; }
+  input:focus-visible + .fx-switch { outline: 2px solid #ffffff; outline-offset: 2px; }
+  /* Heater picker cards: product photo + name; compact rooms disable the Heaters tab */
+  .fxheater-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px !important; text-align: center; line-height: 1.2; }
+  .fxheater-btn img { width: 100%; height: 84px; object-fit: contain; border-radius: 8px; background: rgba(255,255,255,0.92); padding: 4px; }
+  .fxheater-btn span { font-size: 11.5px; }
+  .rail-tab:disabled, .rail-tab.rail-disabled { opacity: 0.35; cursor: not-allowed; pointer-events: auto; }
+  .rail-tab:disabled:hover { background: none; color: rgba(255,233,209,0.85); }
+  /* Accessory sets: detail panel (finish colours + tick boxes) under the clicked set */
+  .acc-panel { grid-column: 1 / -1; padding: 8px 10px; border-radius: 10px; background: rgba(40,20,6,0.30); border: 1px dashed rgba(255,233,209,0.28); display: flex; flex-direction: column; gap: 6px; }
+  .acc-panel.hidden { display: none; }
+  .acc-finish { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .acc-finish.hidden { display: none; }
+  .acc-finish h3, .acc-panel-title { font-size: 10.5px !important; margin: 0; }
+  #acc-variant-btns { display: flex; gap: 12px; }
+  .accvar-btn { display: flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; cursor: pointer; font-size: 10.5px; color: rgba(255,255,255,0.74); }
+  .accvar-btn .fx-swatch { width: 16px; height: 16px; }
+  .accvar-btn:hover { color: #fff; }
+  .accvar-btn[aria-pressed="true"] { color: #fff; font-weight: 600; }
+  .accvar-btn[aria-pressed="true"] .fx-swatch { box-shadow: 0 0 0 1.5px #6f4421, 0 0 0 3px #ffe9d1, 0 1px 4px rgba(0,0,0,0.35); }
+  .heater-preview-frame { background: rgba(255,255,255,0.92); }
+  .heater-preview-frame img { object-fit: contain; padding: 6px; }
   /* sliders / scrollbar / toggles on the brown panel */
   aside input[type="range"]::-webkit-slider-runnable-track { background: rgba(40,20,6,0.45); }
   aside input[type="range"]::-webkit-slider-thumb { background-color: #fff3e3; border: 2px solid #8c5e38; }
@@ -133,19 +160,28 @@
   .rail-tab.active { background: #ffe9d1; color: #5a3516; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
   .fly-close { width: 30px; height: 30px; border-radius: 8px; border: 0; cursor: pointer; font-size: 18px; line-height: 1; color: #fff; background: rgba(40,20,6,0.35); }
   .fly-close:hover { background: rgba(40,20,6,0.55); }
+  /* Flyout header band (user 2026-12-09): solid colored bar behind the section title, like the top app header */
+  .fly-head { padding: 7px 14px; background: linear-gradient(90deg, #8c5e38 0%, #7a4f2b 100%); border-bottom: 1px solid rgba(255,233,209,0.22); box-shadow: 0 2px 8px rgba(0,0,0,0.14); }
+  .fly-head h2 { font-size: 15px; }
+  .fly-close { width: 26px; height: 26px; }
+  .fly-head h2 { color: #ffe9d1; letter-spacing: 0.01em; }
+  /* side menu container a little thinner (user 2026-12-10): was 385 / 410px */
+  @media (min-width: 1024px) { #flyout { width: 340px !important; } }
+  @media (min-width: 1280px) { #flyout { width: 360px !important; } }
   /* slider: clearly visible track on the brown panel */
   aside input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: rgba(255,233,209,0.40) !important; border-radius: 9999px; }
   aside input[type="range"]::-moz-range-track { height: 6px; background: rgba(255,233,209,0.40); border-radius: 9999px; }
   aside input[type="range"]::-webkit-slider-thumb { margin-top: -5px; }
 
   /* Heater finish: material swatches, so a variation does not look like another heater */
-  .fx-finish { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,233,209,0.28); }
-  .fx-finish-head { font-size: 11px; color: rgba(255,255,255,0.74); margin-bottom: 8px; }
-  .fx-finish-head b { color: #ffe9d1; font-weight: 600; }
-  .fx-finish-list { display: flex; gap: 18px; }
+  .fx-finish { grid-column: 1 / -1; margin: 0; padding: 6px 10px; border-radius: 10px; background: rgba(40,20,6,0.30); border: 1px dashed rgba(255,233,209,0.28); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .fx-finish.hidden { display: none; }
+  .fx-finish-head { font-size: 10.5px; color: rgba(255,255,255,0.74); margin: 0; }
+  .fx-finish-head b { display: none; }
+  .fx-finish-list { display: flex; gap: 10px; }
   .fxfinish-btn {
-    display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 56px;
-    padding: 0; border: 0; background: none; cursor: pointer; font-size: 11px; color: rgba(255,255,255,0.74);
+    display: flex; flex-direction: row; align-items: center; gap: 5px; min-width: 0;
+    padding: 0; border: 0; background: none; cursor: pointer; font-size: 10.5px; color: rgba(255,255,255,0.74);
   }
   .fx-swatch {
     width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35);
@@ -156,8 +192,9 @@
   .fxfinish-btn:hover { color: #fff; }
   .fxfinish-btn:hover .fx-swatch { transform: scale(1.07); }
   .fxfinish-btn[aria-pressed="true"] { color: #fff; font-weight: 600; }
-  .fxfinish-btn[aria-pressed="true"] .fx-swatch { box-shadow: 0 0 0 2px #6f4421, 0 0 0 4px #ffe9d1, 0 2px 6px rgba(0,0,0,0.35); }
-  .fxfinish-btn:focus-visible .fx-swatch { outline: 2px solid #fff; outline-offset: 5px; }
+  .fx-finish .fx-swatch { width: 16px; height: 16px; }
+  .fxfinish-btn[aria-pressed="true"] .fx-swatch { box-shadow: 0 0 0 1.5px #6f4421, 0 0 0 3px #ffe9d1, 0 1px 4px rgba(0,0,0,0.35); }
+  .fxfinish-btn:focus-visible .fx-swatch { outline: 2px solid #fff; outline-offset: 3px; }
 
   /* Loading screen (index.html #app-loader) */
   #app-loader { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: #faf6f1; transition: opacity .45s ease; }
@@ -169,6 +206,62 @@
   #ld-text { margin-top: 12px; font-size: 12px; color: #8b5e3c; }
   #ld-retry { margin-top: 14px; padding: 6px 14px; border-radius: 8px; border: 1px solid #a67853; background: #fff; color: #6f4421; font-size: 12px; cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { #app-loader, #ld-fill { transition: none; } }
+
+/* ===== Model picker (js/ui/events.js renderPresetGrid). Scoped to #preset-grid so theme rules cannot beat it. ===== */
+#preset-grid .mdd { position: relative; }
+#preset-grid .mdd-trigger {
+  width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 14px;
+  border-radius: 10px; border: 1px solid rgba(255,233,209,.22); background: rgba(255,255,255,.08);
+  color: #fff; font: inherit; text-align: left; cursor: pointer; transition: background .15s, border-color .15s;
+}
+#preset-grid .mdd-trigger:hover { background: rgba(255,255,255,.13); border-color: rgba(255,233,209,.4); }
+#preset-grid .mdd.open .mdd-trigger { background: rgba(255,255,255,.14); border-color: #ffe9d1; }
+#preset-grid .mdd-trigger:focus-visible { outline: 2px solid #ffe9d1; outline-offset: 2px; }
+#preset-grid .mdd-code { font-size: 14px; font-weight: 700; letter-spacing: .02em; color: #fff; white-space: nowrap; }
+#preset-grid .mdd-dot { color: rgba(255,255,255,.5); }
+#preset-grid .mdd-sub { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#preset-grid .mdd-chev { flex: none; margin-left: auto; color: rgba(255,233,209,.85); transition: transform .2s ease; }
+#preset-grid .mdd.open .mdd-chev { transform: rotate(180deg); }
+
+/* popover: floats over the cards below; [hidden] keeps it shut */
+#preset-grid .mdd-panel {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; right: 0;
+  max-height: min(320px, 60vh); overflow-y: auto; overscroll-behavior: contain; padding: 4px 10px 10px;
+  border-radius: 12px; background: linear-gradient(160deg, #8c5e38 0%, #7a4f2b 100%); border: 1px solid rgba(255,233,209,.30);
+  box-shadow: 0 14px 30px rgba(40,20,6,.40), 0 2px 6px rgba(40,20,6,.22);
+  scrollbar-width: thin; scrollbar-color: #ffe9d1 transparent;
+}
+#preset-grid .mdd-panel[hidden] { display: none; }
+#preset-grid .mdd-panel:not([hidden]) { animation: mdd-in .16s ease-out; }
+@keyframes mdd-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+#preset-grid .mdd-panel::-webkit-scrollbar { width: 6px; }
+#preset-grid .mdd-panel::-webkit-scrollbar-track { background: transparent; }
+#preset-grid .mdd-panel::-webkit-scrollbar-thumb { background: #ffe9d1; border: 0; border-radius: 9999px; }
+#preset-grid .mdd-group {
+  margin: 10px 2px 6px; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #ffe9d1;
+}
+#preset-grid .mdd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#preset-grid .mdd-opt {
+  height: 34px; padding: 0 4px; border-radius: 8px; border: 1px solid rgba(255,233,209,.22); background: rgba(40,20,6,.30);
+  color: #fff; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background .12s, border-color .12s;
+}
+#preset-grid .mdd-opt:hover { background: rgba(40,20,6,.46); border-color: rgba(255,233,209,.55); }
+#preset-grid .mdd-opt:focus-visible { outline: none; border-color: #ffe9d1; background: rgba(40,20,6,.46); }
+/* selected model = same look as the active nav tab (.rail-tab.active) */
+#preset-grid .mdd-opt.on { background: #ffe9d1; border-color: #ffe9d1; color: #5a3516; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+@media (prefers-reduced-motion: reduce) { #preset-grid .mdd-panel:not([hidden]) { animation: none; } #preset-grid .mdd-chev { transition: none; } }
+
+/* Door handle color palette (same look as the heater finish swatches) */
+.hfin-btn { display:flex; flex-direction:column; align-items:center; gap:6px; min-width:56px; padding:0; border:0; background:none; cursor:pointer; font-size:11px; color:rgba(255,255,255,0.74); }
+.fx-swatch-hnat { background: linear-gradient(135deg, #e0b987 0%, #c99a62 45%, #a87a44 100%); }
+.fx-swatch-hwhite { background: linear-gradient(135deg, #ffffff 0%, #ececec 50%, #cfcfcf 100%); }
+.fx-swatch-hdark { background: linear-gradient(135deg, #5a4636 0%, #2c2119 50%, #130e0a 100%); }
+.hfin-btn:hover { color:#fff; }
+.hfin-btn:hover .fx-swatch { transform:scale(1.07); }
+.hfin-btn[aria-pressed="true"] { color:#fff; font-weight:600; }
+.hfin-btn[aria-pressed="true"] .fx-swatch { box-shadow: 0 0 0 2px #6f4421, 0 0 0 4px #ffe9d1, 0 2px 6px rgba(0,0,0,0.35); }
+.hfin-btn:focus-visible .fx-swatch { outline:2px solid #fff; outline-offset:5px; }
 
 
   /* On-demand loading (js/core/lazy.js): thin progress bar on the top edge, pulse on the clicked button, nothing dimmed or blurred */

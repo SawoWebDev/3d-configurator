@@ -32,6 +32,18 @@ document.querySelectorAll('.fxfinish-btn').forEach(btn => btn.addEventListener('
 
 const finishKey = () => state.heaterId === 'nordex_floor' ? 'nordexFinish' : 'heaterFinish';
 
+// Compact rooms come with their own heater: the Heaters menu is disabled for them (user, 2026-12-09)
+function syncHeaterTab() {
+  const compact = state.frontStyle === 'compact', tab = document.querySelector('.rail-tab[data-tab="interior"]');
+  if (!tab) return;
+  tab.disabled = compact;
+  tab.classList.toggle('rail-disabled', compact);
+  tab.title = compact ? 'Heaters (compact rooms come with their own heater)' : 'Heaters';
+  if (compact && flyTab === 'interior' && !document.getElementById('flyout').classList.contains('hidden')) document.querySelector('.rail-tab[data-tab="shell"]').click();
+}
+
+const FX_BLACK_PHOTO = ['nordex_floor', 'sawo30_nb', 'sawo30_wall_nb', 'sawo30_corner_nb', 'aries_corner_nb'];   // heaters with a black-finish photo in assets/images/heaters/
+
 function renderHeaterList() {
   const eng = computeEngineering();
   document.querySelectorAll('.fxheater-btn').forEach(btn => {
@@ -44,7 +56,15 @@ function renderHeaterList() {
     btn.setAttribute('aria-pressed', btn.dataset.fxfinish === state[finishKey()]);
   });
   const onBtn = document.querySelector(`.fxheater-btn[data-fxheater="${state.heaterId}"]`);
-  document.getElementById('fx-finish-for').textContent = onBtn ? onBtn.textContent : '';
+  document.getElementById('fx-finish-for').textContent = onBtn ? onBtn.textContent.trim() : '';
+  // big photo of the selected heater (black photo when the Black finish is chosen and one exists)
+  const prevImg = document.getElementById('heater-preview');
+  if (prevImg) {
+    const black = state[finishKey()] === 'black' && FX_BLACK_PHOTO.includes(state.heaterId);
+    const src = `assets/images/heaters/${state.heaterId}${black ? '-black' : ''}.webp`;
+    if (!prevImg.src.endsWith(src)) prevImg.src = src;
+    document.getElementById('heater-preview-name').textContent = (onBtn ? onBtn.textContent.trim() : '') + (black ? ' · Black' : '');
+  }
   const guardRow = document.getElementById('fx-guard-row');      // Heater Guard Rail: SAWO30 Round only
   if (guardRow) {
     guardRow.classList.toggle('hidden', state.heaterId !== 'sawo30');

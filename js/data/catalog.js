@@ -37,7 +37,7 @@ const SAWO_PRESETS = {
   // bench layouts follow the SAWO top-view plans: 1214RS = straight2 (MX 3.0 kW), 1922MrL = llower (223 x 185), 2020RL = lshape
   '1214RS': { style: 'door',      label: '1214RS Small',    sub: 'Classic · 1–3 people', width: 136, depth: 116, height: 212, bench: 'straight2', heater: 'sawo30_nb' },
   'S1419RS':{ style: 'door',      label: '1419RS Medium',   sub: 'Classic',              width: 140, depth: 190, height: 212, bench: 'straight2', heater: 'sawo30_nb' },
-  'S1815':  { style: 'door',      label: '1922RL Large',    sub: 'Classic · L lower bench', width: 223, depth: 185, height: 212, bench: 'llower', heater: 'sawo30_nb' },
+  'S1815':  { style: 'door',      label: '1922RL Large',    sub: 'Classic · L-bench', width: 223, depth: 185, height: 212, bench: 'lshape', heater: 'sawo30_nb' },
   'S2020':  { style: 'door',      label: '2020RL Suite',    sub: 'Classic · L-bench',    width: 200, depth: 200, height: 212, bench: 'lshape',    heater: 'sawo30_nb' },
   'G1414RS':{ style: 'glasswall', label: '1414RS Glass',    sub: 'Best seller · 1–3 people', width: 136, depth: 137, height: 212, bench: 'straight2', heater: 'sawo30_nb' },
   'G1922':  { style: 'glasswall', label: '1922RL Glass',    sub: 'Glass · L lower bench', width: 223, depth: 185, height: 212, bench: 'llower', heater: 'sawo30_nb' },
@@ -299,10 +299,10 @@ const state = {
   benchStyle: 'classic',    // 'classic' | 'wave' | 'piano'
   benchLayout: 'llower',    // 'straight2' | 'straight1' | 'llower' | 'lshape' | 'ushape'
   ledOn: false,             // sauna light off by default (user, 2026-12-08)
-  shadows: false,           // Fixtures "Shadows" switch: off by default (user, 2026-12-08)
+  shadows: true,            // Fixtures "Shadows" switch: ON by default (user, 2026-12-09; was off)
   backLed: true,            // LED backlight behind the backrest (user, 2026-12-08)
-  backLedLevel: 70,         // its brightness, 10..100 %
-  backLedAura: 60,          // aura glow: how much it lights the room, 0..100 %
+  backLedLevel: 60,         // its brightness, 10..100 %
+  backLedAura: 50,          // aura glow: how much it lights the room, 0..100 %
   lampShow: false,          // Light Position switch: no light fitting on the wall by default (user, 2026-12-08)
   ledIntensity: 85,
   lampWall: 'auto',         // sauna light wall: 'auto' (opposite the heater) | 'left' | 'back' | 'right'

@@ -3,8 +3,10 @@
  * Plain script (not an ES module): shares globals with the other js/ files. Loaded after accessories-move.js.
  *
  * Rules (the limits are worked out in buildSauna() and published as window.heaterMoveInfo)
- *  - The heater stays on the floor in front of the benches and inside the room; wall heaters only slide along their wall.
- *  - It keeps clear of the other side's bench leg and of the door opening.
+ *  - (2026-12-10) The heater only slides LEFT / RIGHT on its row in front of the benches, in the zones left and right of the door
+ *    (info.zones from buildSauna). It never stands in front of the door; it may jump to the zone on the other side of the door.
+ *    The option is shown only for the straight plans that leave such a spot (buildSauna hides the switch otherwise).
+ *    On the other side of the door the heater takes that side (state.heaterMove.side, read by js/core/engineering.js).
  *  - The spot is saved in state.heaterMove and buildSauna() is run again on release, so benches, accessories and dimensions follow.
  *    It is only used while the set-up it was made in is unchanged (see heaterSig in build-sauna.js).
  *  - Double-click the heater to put it back at its default spot.
@@ -86,7 +88,8 @@ function heaterMoveUp(e) {
   }
   heaterLastClick = 0;
   info.group.position.x = goal.x; info.group.position.z = goal.z;
-  state.heaterMove = { x: goal.x, z: goal.z, ry: info.ry || 0, sig: info.sig };
+  const side = goal.x < 0 ? 'left' : 'right', flipped = (side === 'left' ? -1 : 1) !== info.hSign;
+  state.heaterMove = { x: goal.x, z: info.z, ry: flipped ? 0 : (info.ry || 0), sig: flipped ? info.sigFlip : info.sig, side, key: info.key };
   heaterSelect(true);
   buildSauna();                                            // benches, accessories and dimensions follow the new spot
   heaterRefresh();
@@ -125,7 +128,7 @@ function heaterSetRot(ang) {
     const nx = c * info.bx + sn * info.bz, nz = sn * info.bx + c * info.bz;
     if (hmBlocked({ ax: nx, az: nz }, info.x, info.z)) return false;
   }
-  state.heaterMove = { x: info.x, z: info.z, ry: Math.abs(ang) < 1e-3 ? 0 : ang, sig: info.sig };
+  state.heaterMove = { x: info.x, z: info.z, ry: Math.abs(ang) < 1e-3 ? 0 : ang, sig: info.sig, side: info.hSign < 0 ? 'left' : 'right', key: info.key };
   buildSauna();                                            // limits, benches and accessories follow the new footprint
   heaterRefresh();
   return true;
@@ -139,7 +142,7 @@ function heaterTurn(dir, fine) {
   if (!heaterSetRot(ang)) hmHint('Not enough space to turn it here', true);
 }
 let hmHintTimer = null;
-const HM_TIP = 'Drag the heater on the floor · click it to turn it · double-click to put it back';
+const HM_TIP = 'Drag the heater left or right (not in front of the door) · click it to turn it · double-click to put it back';
 function hmHint(text, warn) {
   const el = document.getElementById('heater-move-hint');
   el.textContent = text;
@@ -189,11 +192,11 @@ function heaterMoveTick() {
   hmSetRay(D.ptr);
   const p = hmRay.ray.intersectPlane(D.plane, new THREE.Vector3());
   if (p) {
-    const gx = hmClamp(p.x + D.off.x, info.xr), gz = hmClamp(p.z + D.off.z, info.zr);
-    // full move, else each direction on its own so it slides along the door instead of sticking
-    for (const [x, z] of [[gx, gz], [gx, D.goal.z], [D.goal.x, gz]]) {
-      if (!hmBlocked(info, x, z)) { D.goal.x = x; D.goal.z = z; break; }
-    }
+    // left / right only: the nearest spot in the zones beside the door (never in front of it)
+    let gx = p.x + D.off.x, best = D.goal.x, bd = Infinity;
+    (info.zones || []).forEach(([a, b]) => { const c = Math.min(b, Math.max(a, gx)), d = Math.abs(c - gx); if (d < bd) { bd = d; best = c; } });
+    if (Math.abs(best - D.cur.x) > 0.6) D.cur.x = best;      // crossing the door: jump, do not glide through the doorway
+    D.goal.x = best; D.goal.z = info.z;
   }
   const dx = D.goal.x - D.cur.x, dz = D.goal.z - D.cur.z;
   if (Math.hypot(dx, dz) < 0.0015) { D.cur.x = D.goal.x; D.cur.z = D.goal.z; } else { D.cur.x += dx * HEATER_EASE; D.cur.z += dz * HEATER_EASE; }
