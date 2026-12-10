@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- ?v= busts the browser cache: bump it when css/app.css or a js/ file changes (an old cached app.css left the model picker unstyled, 2026-12-09) -->
-  <link rel="stylesheet" href="css/app.css?v=20261210-35" />
+  <link rel="stylesheet" href="css/app.css?v=20261210-43" />
   <!-- Import Map for Three.js & OrbitControls -->
   <script type="importmap">
     {
@@ -169,6 +169,22 @@
             </label>
           </div>
           <!-- Door, Panel Orientation & Side Window -->
+          <!-- Interior Design: bench style (Classic, Wave, Piano). In the Room menu because the Timber menu (with SAWO Bench Layout) is hidden (user 2026-12-10) -->
+          <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Interior Design</h3>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-bstyle="classic" class="bstyle-btn active p-2 rounded-xl border border-cedar-500/80 bg-cedar-500/10 text-left transition">
+                <div class="text-xs font-semibold text-white">Classic Bench</div>
+              </button>
+              <button data-bstyle="wave" class="bstyle-btn p-2 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 text-left transition">
+                <div class="text-xs font-semibold text-white">Wave Bench</div>
+              </button>
+              <button data-bstyle="piano" class="bstyle-btn p-2 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 text-left transition">
+                <div class="text-xs font-semibold text-white">Piano Bench</div>
+              </button>
+            </div>
+          </div>
+
           <!-- HIDDEN (user, 2026-12-09): door position is automated from the layout. Remove "hidden" to show. -->
           <div class="hidden space-y-3 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Door, Panels & Glazing</h3>
@@ -232,22 +248,6 @@
               <button data-benchwood="hemlock" class="benchwood-btn py-2 px-2 rounded-lg text-xs font-medium bg-studio-900 border border-studio-700 text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full border border-white/20" style="background:#e8c88c;"></span>
                 <span>Hemlock</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- SAWO Bench Interior Style (Classic, Wave, Piano). HIDDEN for now (user, 2026-12-08): remove "hidden" below to show -->
-          <div class="hidden space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">SAWO Interior Bench Style</h3>
-            <div class="grid grid-cols-3 gap-2">
-              <button data-bstyle="classic" class="bstyle-btn active p-2 rounded-xl border border-cedar-500/80 bg-cedar-500/10 text-left transition">
-                <div class="text-xs font-semibold text-white">Classic</div>
-              </button>
-              <button data-bstyle="wave" class="bstyle-btn p-2 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 text-left transition">
-                <div class="text-xs font-semibold text-white">Wave</div>
-              </button>
-              <button data-bstyle="piano" class="bstyle-btn p-2 rounded-xl border border-studio-700 bg-studio-900/60 hover:border-studio-600 text-left transition">
-                <div class="text-xs font-semibold text-white">Piano</div>
               </button>
             </div>
           </div>
@@ -805,7 +805,7 @@
     try {
       await Promise.all(FILES.map(src => new Promise((resolve, reject) => {
         const el = document.createElement('script');
-        el.src = src + '?v=20261210-35';
+        el.src = src + '?v=20261210-43';
         el.async = false;                                   // all download together, run in the listed order
         el.onload = () => { done++; ldFill.style.width = Math.round(done / (FILES.length + 2) * 90) + '%'; resolve(); };
         el.onerror = () => reject(new Error('Could not load ' + src));

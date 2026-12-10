@@ -23,7 +23,7 @@ scene.background = new THREE.Color('#f5eee6');
 scene.fog = new THREE.FogExp2('#f5eee6', 0.016);
 
 const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.05, 150);
-camera.position.set(-3.1, 1.35, 3.9);
+camera.position.set(0, 1.35, 4.98);   // opens facing the front of the room (user 2026-12-10); was (-3.1, 1.35, 3.9)
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;

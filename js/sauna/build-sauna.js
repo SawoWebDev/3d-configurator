@@ -345,13 +345,15 @@ function buildSauna() {
   // Wave bench: the front edge of the benches and their aprons follow one shared S-curve (u = position along the wall, m)
   const WAVE_AMP = 0.055, WAVE_LEN = 1.7;
   const isWave = state.benchStyle === 'wave';
+  const classicBench = !state.benchStyle || state.benchStyle === 'classic';
   const waveOff = u => isWave ? WAVE_AMP * Math.sin(u * Math.PI * 2 / WAVE_LEN) : 0;
   const bendX = isWave ? waveOff : null;                                       // boards along X bend in Z
   const bendZ = wallSign => isWave ? u => -wallSign * waveOff(u) : null;       // boards along Z bend in X
 
   // Horizontal slatted screen between the upper and lower benches (and down to the floor under the lower one)
   function screenRows(bottomY, topY) {
-    const h = topY - bottomY, gap = 0.016, count = Math.max(2, Math.floor((h + gap) / (0.052 + gap)));
+    // client 2026-12-10: 6 boards, closer than before (was 16 mm) but still a clear 10 mm gap, not packed; fewer only where the screen is too low for 6
+    const h = topY - bottomY, gap = 0.010, count = Math.max(2, Math.min(6, Math.floor((h + gap) / (0.035 + gap))));
     const step = (h + gap) / count, sH = step - gap;
     return Array.from({ length: count }, (_, i) => ({ y: bottomY + sH / 2 + i * step, h: sH, narrow: state.benchStyle === 'piano' && i % 2 === 1 }));
   }
@@ -439,15 +441,18 @@ function buildSauna() {
     battensAt(xStart + 0.01, xEnd - 0.01).forEach(bx =>
       addBoard(saunaGroup, 0.034, frameH - 0.008, depth - 0.07, bx, yHeight - slatThick - (frameH - 0.008) / 2, zCenter));
 
-    // 2. Front board and the two end boards, tops flush with the slats
-    addBoard(saunaGroup, len, apronH, apronT, cx, yHeight - apronH / 2, frontZ, { radius: 0.01, bend: bendX });
-    const endT = 0.034;
-    [xStart + endT / 2, xEnd - endT / 2].forEach(ex => addBoard(saunaGroup, endT, apronH, depth - apronT + waveOff(ex),
+    // 2. Front board and the two end boards, tops flush with the slats.
+    //    Classic (SAWO reference, client 2026-12-10): the slats lie ON the front board and run out to the front edge (slat ends
+    //    visible), no end boards; the board below keeps the same bottom line, so the slatted screen under it is unchanged.
+    if (classicBench) addBoard(saunaGroup, len, apronH - slatThick, apronT, cx, yHeight - slatThick - (apronH - slatThick) / 2 - 0.001, frontZ, { radius: 0.006 });
+    else addBoard(saunaGroup, len, apronH, apronT, cx, yHeight - apronH / 2, frontZ, { radius: 0.01, bend: bendX });
+    const endT = classicBench ? 0 : 0.034;
+    if (!classicBench) [xStart + endT / 2, xEnd - endT / 2].forEach(ex => addBoard(saunaGroup, endT, apronH, depth - apronT + waveOff(ex),
       ex, yHeight - apronH / 2 - 0.0004, zCenter - apronT / 2 + waveOff(ex) / 2, { radius: 0.007 }));
 
-    // 3. Slats from the wall to the front board
-    const z0 = rearZ - 0.017, z1 = frontZ - apronT / 2 - 0.008;
-    const row = slatRow(xStart + endT + 0.008, len - 2 * (endT + 0.008));
+    // 3. Slats from the wall to the front board (classic: to the front edge, over the board)
+    const z0 = rearZ - 0.017, z1 = classicBench ? frontZ + apronT / 2 : frontZ - apronT / 2 - 0.008;
+    const row = classicBench ? slatRow(xStart + 0.004, len - 0.008) : slatRow(xStart + endT + 0.008, len - 2 * (endT + 0.008));
     row.at.forEach(sx => {
       const l = z1 + waveOff(sx) - z0;
       addBoard(saunaGroup, row.w, slatThick, l, sx, yHeight - slatThick / 2 - 0.0008, z0 + l / 2, { axis: 'z' });
@@ -476,18 +481,19 @@ function buildSauna() {
     const beamY = yHeight - frameH / 2;
 
     addBoard(saunaGroup, 0.034, frameH, len, rearX, beamY - slatThick, cz);
-    addBoard(saunaGroup, apronT, apronH, len, frontX, yHeight - apronH / 2, cz, { radius: 0.01, bend: bendZ(wallSign) });
-    // end board at the free end only (the other end butts against the back bench)
+    if (classicBench) addBoard(saunaGroup, apronT, apronH - slatThick, len, frontX, yHeight - slatThick - (apronH - slatThick) / 2 - 0.001, cz, { radius: 0.006 });
+    else addBoard(saunaGroup, apronT, apronH, len, frontX, yHeight - apronH / 2, cz, { radius: 0.01, bend: bendZ(wallSign) });
+    // end board at the free end only (the other end butts against the back bench); classic: none, the slats show at the end
     const endT = 0.034, endZ = zEnd - endT / 2, endOff = dir * waveOff(endZ);
-    addBoard(saunaGroup, depth - apronT + waveOff(endZ) * dir * dir, apronH, endT,
+    if (!classicBench) addBoard(saunaGroup, depth - apronT + waveOff(endZ) * dir * dir, apronH, endT,
       xCenter - dir * apronT / 2 + endOff / 2, yHeight - apronH / 2 - 0.0004, endZ, { radius: 0.007 });
 
     battensAt(zStart + 0.01, zEnd - 0.01).forEach(bz =>
       addBoard(saunaGroup, depth - 0.07, frameH - 0.008, 0.034, xCenter, yHeight - slatThick - (frameH - 0.008) / 2, bz));
 
     // Slats from the side wall to the front board
-    const x0 = rearX - dir * 0.017, x1 = frontX - dir * (apronT / 2 + 0.008);
-    const row = slatRow(zStart + 0.006, len - endT - 0.014);
+    const x0 = rearX - dir * 0.017, x1 = classicBench ? frontX + dir * apronT / 2 : frontX - dir * (apronT / 2 + 0.008);
+    const row = classicBench ? slatRow(zStart + 0.004, len - 0.008) : slatRow(zStart + 0.006, len - endT - 0.014);
     row.at.forEach(sz => {
       const xf = x1 + dir * waveOff(sz);
       addBoard(saunaGroup, Math.abs(xf - x0), slatThick, row.w, (x0 + xf) / 2, yHeight - slatThick / 2 - 0.0008, sz, { axis: 'x' });
@@ -656,7 +662,9 @@ function buildSauna() {
   const trimX = (x0, x1, z0, z1) => (!cornerBack && z1 <= hz0) ? [x0, x1]
     : (hSign > 0 ? [x0, Math.min(x1, hxIn - 0.05)] : [Math.max(x0, hxIn + 0.05), x1]);
 
-  const screenBottomY = lowerBenchY + 0.004;
+  // The slatted screen stands ON the lower bench slats (top at lowerBenchY - 0.8 mm): its bottom row is sunk 5 mm into them so the
+  // rounded lower edge leaves no dark line (client 2026-12-10: "not connected, there is a gap" between the screen and the lower seat)
+  const screenBottomY = lowerBenchY - 0.006;
   const screenTopY = upperBenchY - apronH - 0.01;
   const benchRects = [];                        // every bench top (x/z range + height): accessories can stand on them (accessories-move.js)
   const zBench = (x0, x1, z0, z1, y, backrest, isUpper) => {

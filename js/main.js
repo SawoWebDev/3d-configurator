@@ -58,14 +58,15 @@ function stepCameraMove() {
 }
 
 // Intro hint (once, right after the loading fade; user 2026-12-10). One hand shows what the viewer can do, everything eased and smooth:
-//  1) swipe: the room turns to face us (front view);  2) tap Dimensions (the lines grow in and STAY on);
-//  3) tap Cutaway (roof + front off), then the view tilts up over the room and comes back down;  4) tap Cutaway again (roof back),
-//  the room turns to the 3/4 view it started in and back to the front;  5) the hand taps the glass door and it swings open.
+//  1) tap Cutaway (roof + front off), the view tilts up over the room and comes back down;  2) tap Cutaway again (roof back);
+//  3) the room turns to the side angle, the hand taps Dimensions (they grow in and STAY on), the room turns back to the front;
+//  4) the hand taps the door: it opens.
 // It stops at once when the user touches the view / any control or picks a camera preset (undoing its own Cutaway tap, the
 // rest stays as it is), and is skipped with "reduce motion". Timings below are seconds.
-const INTRO_T = { gap: 0.2, swipe: 1.8, glide: 0.6, press: 0.14, dimsWait: 0.9, cutWait: 0.8, lead: 0.5, tilt: 1.5, tiltHold: 0.4,
-                  rot: 1.9, rotHold: 0.5, doorWait: 1.1, out: 0.35 };
+const INTRO_T = { gap: 0.2, swipe: 0.65, glide: 0.32, press: 0.1, cutWait: 0.35, lead: 0.22, tilt: 0.55, tiltHold: 0.18,
+                  rot: 0.7, rotHold: 0.2, dimsWait: 0.45, doorWait: 0.75, out: 0.25 };   // quicker again (user 2026-12-10: "kinda slow"; swipes, tilts and turns quicker still), ~8 s total
 const INTRO_TILT = 0.5;     // radians the camera rises over the room (about 29 degrees)
+const INTRO_SIDE = -0.67;   // radians the room is turned for the side angle (the old left 3/4 view)
 const INTRO_DRAG = 70;      // px of hand travel while dragging
 const HAND_TIP = { x: 31, y: 8 };                                    // fingertip inside the 64 px hand icon
 let introSwayClock = 0, introSwayLast = null, introSwayHand = null, introCutTapped = false, introSegs = null, introFired = 0, introCam = null;
@@ -126,27 +127,25 @@ function buildIntroSegs(ctx) {
   const V = dy => () => ({ x: ctx.sx, y: ctx.sy + dy });          // a point above / below rest
   const cb = () => ctx.pos('chk-cutaway'), db = () => ctx.pos('chk-dims'), door = () => introDoorPoint(ctx.w, ctx.h);
   const th0 = introCam.th, ph0 = introCam.phi;
-  const ctxPrev = () => segs.length ? segs[segs.length - 1].to : rest;
-  // 1) swipe to the front view
-  add(T.swipe, L(INTRO_DRAG), L(-INTRO_DRAG), { fadeIn: true, cam: e => introSetCam(th0 * (1 - e), ph0) });
-  // 2) Dimensions on (they stay on)
-  add(T.glide, ctxPrev(), db); add(T.press, db, db, { press: true, end: () => { const b = document.getElementById('chk-dims'); if (b && !b.checked) b.click(); } });
-  add(T.dimsWait, db, db);
-  // 3) Cutaway on, then tilt up over the room and back down
-  add(T.glide, db, cb); add(T.press, cb, cb, { press: true, end: () => { const b = document.getElementById('chk-cutaway'); if (b && !b.checked) { introCutTapped = true; b.click(); } } });
+  // 1) Cutaway on (the hand fades in on the button; the room opens facing the front), then tilt up over the room and back down
+  add(T.glide, rest, cb, { fadeIn: true }); add(T.press, cb, cb, { press: true, end: () => { const b = document.getElementById('chk-cutaway'); if (b && !b.checked) { introCutTapped = true; b.click(); } } });
   add(T.cutWait, cb, cb);
   add(T.lead, cb, V(-INTRO_DRAG * 0.6));
-  add(T.tilt, V(-INTRO_DRAG * 0.6), V(INTRO_DRAG * 0.6), { cam: e => introSetCam(0, ph0 - INTRO_TILT * e) });
+  add(T.tilt, V(-INTRO_DRAG * 0.6), V(INTRO_DRAG * 0.6), { cam: e => introSetCam(th0, ph0 - INTRO_TILT * e) });
   add(T.tiltHold, V(INTRO_DRAG * 0.6), V(INTRO_DRAG * 0.6));
-  add(T.tilt, V(INTRO_DRAG * 0.6), V(-INTRO_DRAG * 0.6), { cam: e => introSetCam(0, ph0 - INTRO_TILT * (1 - e)) });
-  // 4) Cutaway off, turn to the 3/4 view and back to the front
+  add(T.tilt, V(INTRO_DRAG * 0.6), V(-INTRO_DRAG * 0.6), { cam: e => introSetCam(th0, ph0 - INTRO_TILT * (1 - e)) });
+  // 2) Cutaway off (roof back), still facing the front
   add(T.glide, V(-INTRO_DRAG * 0.6), cb); add(T.press, cb, cb, { press: true, end: () => { const b = document.getElementById('chk-cutaway'); if (b && b.checked) b.click(); introCutTapped = false; } });
   add(T.cutWait, cb, cb);
+  // 3) turn to the side angle (view 3), where Dimensions get tapped (the lines grow in and stay on), then back to the front
   add(T.lead, cb, L(-INTRO_DRAG));
-  add(T.rot, L(-INTRO_DRAG), L(INTRO_DRAG), { cam: e => introSetCam(th0 * e, ph0) });
+  add(T.rot, L(-INTRO_DRAG), L(INTRO_DRAG), { cam: e => introSetCam(th0 + INTRO_SIDE * e, ph0) });
   add(T.rotHold, L(INTRO_DRAG), L(INTRO_DRAG));
-  add(T.rot, L(INTRO_DRAG), L(-INTRO_DRAG), { cam: e => introSetCam(th0 * (1 - e), ph0) });
-  // 5) tap the door: it swings open
+  add(T.glide, L(INTRO_DRAG), db); add(T.press, db, db, { press: true, end: () => { const b = document.getElementById('chk-dims'); if (b && !b.checked) b.click(); } });
+  add(T.dimsWait, db, db);
+  add(T.lead, db, L(INTRO_DRAG));
+  add(T.rot, L(INTRO_DRAG), L(-INTRO_DRAG), { cam: e => introSetCam(th0 + INTRO_SIDE * (1 - e), ph0) });
+  // 4) tap the door: it swings open
   add(T.glide, L(-INTRO_DRAG), door); add(T.press, door, door, { press: true, end: () => { state.doorOpen = true; } });
   add(T.doorWait, door, door);
   add(T.out, door, door, { fadeOut: true });
@@ -173,11 +172,13 @@ function stepIntroSway() {
   // segments that have ended: land their camera move exactly, then run their action once
   while (introFired < introSegs.length && introSegs[introFired].t1 <= u) {
     const g = introSegs[introFired++];
+    if (g.start && !g.started) { g.started = true; g.start(); }
     if (g.cam) g.cam(1);
     if (g.end) g.end();
   }
   if (introFired >= introSegs.length) { endIntro(); return; }
   const g = introSegs[introFired], q = (u - g.t0) / (g.t1 - g.t0), e = easeIO(q);
+  if (g.start && !g.started) { g.started = true; g.start(); }
   if (g.cam) g.cam(e);
   const a = g.from(), b = g.to();
   const x = a.x + (b.x - a.x) * e, y = a.y + (b.y - a.y) * e;
