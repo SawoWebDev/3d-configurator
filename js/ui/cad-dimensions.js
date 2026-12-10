@@ -44,7 +44,7 @@ function createDimensionLabel(flatTurn) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;                    // stays sharp when seen at a low angle
   if (flatTurn === null) {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, depthWrite: false, transparent: true }));   // depth-tested: the room hides it when it is behind a wall (user 2026-12-10)
     sprite.scale.set(0.68, 0.17, 1);
     sprite.renderOrder = DIM_LABEL_ORDER;   // drawn after the lines, so a line never crosses the label
     return sprite;
