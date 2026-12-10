@@ -59,13 +59,14 @@ function stepCameraMove() {
 
 // Intro hint (two steps, once, right after the loading fade; the first intro, brought back on request 2026-12-10):
 // 1) the view swings gently left and right while a hand icon "drags" in step with it; 2) the hand glides to the Cutaway
-// button, taps it (roof and front wall disappear), waits, taps again (they come back) and fades out.
+// button, taps it (roof and front wall disappear), glides to Dimensions and taps it (the lines grow in and stay on),
+// glides back to Cutaway, taps it again (roof back) and fades out.
 // It stops at once when the user touches the view / any control or picks a camera preset (undoing its own Cutaway tap),
 // and is skipped with "reduce motion".
 const INTRO_SWAY = { amp: 0.2, dur: 2.0, gap: 0.2, hand: 70 };   // amp = radians (before the ease), dur = s, gap = pause after the fade, hand = px of travel
 const INTRO_TAP = { glide: 0.6, press: 0.14, hold: 0.8, out: 0.25 };   // seconds: glide to the button, press, wait with the roof off, fade out
 const HAND_TIP = { x: 31, y: 8 };                                    // fingertip inside the 64 px hand icon
-let introSwayPrev = 0, introSwayClock = 0, introSwayLast = null, introSwayHand = null, introCutTapped = false, introCutDone = false;
+let introSwayPrev = 0, introSwayClock = 0, introSwayLast = null, introSwayHand = null, introCutTapped = false, introCutDone = false, introDimTapped = false;
 let introSwayDone = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function introBox(id) {
   const b = document.getElementById(id), v = document.getElementById('viewport-container');
@@ -110,8 +111,8 @@ function stepIntroSway() {
   introSwayLast = now;
   const t = introSwayClock - INTRO_SWAY.gap;
   if (t < 0) return;
-  const cb = introBox('chk-cutaway');
-  if (!cb || !cb.box.parentElement.offsetParent) { endIntro(); return; }   // toolbar not visible: nothing to point at
+  const cb = introBox('chk-cutaway'), db = introBox('chk-dims');
+  if (!cb || !db || !cb.box.parentElement.offsetParent) { endIntro(); return; }   // toolbar not visible: nothing to point at
   if (!introSwayHand) introSwayHand = makeIntroHand();
   const sx = cb.w / 2, sy = cb.h * 0.6;                       // where the hand rests during the sway
 
@@ -131,18 +132,21 @@ function stepIntroSway() {
     camera.position.copy(controls.target).add(off);
     introSwayPrev = 0;
   }
-  // ---- step 2: glide to Cutaway, tap (roof off), wait, tap again (roof back), fade out
+  // ---- step 2: glide to Cutaway, tap (roof off); glide to Dimensions, tap (lines grow in, stay on); glide back to
+  // Cutaway, tap (roof back), fade out
   const u = t - INTRO_SWAY.dur, G = INTRO_TAP.glide, P = INTRO_TAP.press, H = INTRO_TAP.hold, O = INTRO_TAP.out;
-  const T1 = G;                // press 1: Cutaway on
-  const T2 = T1 + P + H;       // press 2: Cutaway off
-  const END = T2 + P;
-  const e = easeIO(u / G);
-  const x = sx + (cb.x - sx) * e, y = sy + (cb.y - sy) * e;
-  const w1 = (u - T1) / P, w2 = (u - T2) / P;
-  const press = [w1, w2].find(w => w >= 0 && w <= 1) ?? 0;
+  const T1 = G;                          // press 1: Cutaway on
+  const A = T1 + P + 0.25, T2 = A + G;   // glide to Dimensions, press 2: Dimensions on
+  const B = T2 + P + H, T3 = B + G;      // wait (room open, lines growing), glide back, press 3: Cutaway off
+  const END = T3 + P;
+  const glide = (from, to, s0) => { const e = easeIO((u - s0) / G); return [from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e]; };
+  const [x, y] = u < A ? glide({ x: sx, y: sy }, cb, 0) : u < B ? glide(cb, db, A) : glide(db, cb, B);
+  const w1 = (u - T1) / P, w2 = (u - T2) / P, w3 = (u - T3) / P;
+  const press = [w1, w2, w3].find(w => w >= 0 && w <= 1) ?? 0;
   // each tap fires when its press is done (finger still), so the room rebuild does not stutter the hand
   if (w1 >= 1 && !introCutDone) { introCutDone = true; if (!cb.box.checked) { introCutTapped = true; cb.box.click(); } }
-  if (w2 >= 1 && introCutTapped) { introCutTapped = false; if (cb.box.checked) cb.box.click(); }
+  if (w2 >= 1 && !introDimTapped) { introDimTapped = true; if (!db.box.checked) db.box.click(); }
+  if (w3 >= 1 && introCutTapped) { introCutTapped = false; if (cb.box.checked) cb.box.click(); }
   placeIntroHand(x, y, 0, press, u > END ? Math.max(0, 1 - (u - END) / O) : 1);
   if (u > END + O) endIntro();
 }

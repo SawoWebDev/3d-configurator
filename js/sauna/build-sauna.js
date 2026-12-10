@@ -782,7 +782,8 @@ function buildSauna() {
       const d = dir(Math.PI / 4), [x, z] = P(C[0] + d[0] * (R + 0.086), C[1] + d[1] * (R + 0.086));
       addChromeLeg(x, z, y - slatThick);
     }
-    const [ax, az] = P(uMin, vMin), [bx, bz] = P(C[0], C[1]);
+    // the bench footprint ends at the arc's top edge (v = vf), so the floor boards run on from there under the curve (no bare strip behind it)
+    const [ax, az] = P(uMin, vMin), [bx, bz] = P(C[0], vf);
     benchRects.push({ x: [Math.min(ax, bx), Math.max(ax, bx)], z: [Math.min(az, bz), Math.max(az, bz)], y });
   }
 

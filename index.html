@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- ?v= busts the browser cache: bump it when css/app.css or a js/ file changes (an old cached app.css left the model picker unstyled, 2026-12-09) -->
-  <link rel="stylesheet" href="css/app.css?v=20261210-46" />
+  <link rel="stylesheet" href="css/app.css?v=20261210-48" />
   <!-- Import Map for Three.js & OrbitControls -->
   <script type="importmap">
     {
@@ -805,7 +805,7 @@
     try {
       await Promise.all(FILES.map(src => new Promise((resolve, reject) => {
         const el = document.createElement('script');
-        el.src = src + '?v=20261210-46';
+        el.src = src + '?v=20261210-48';
         el.async = false;                                   // all download together, run in the listed order
         el.onload = () => { done++; ldFill.style.width = Math.round(done / (FILES.length + 2) * 90) + '%'; resolve(); };
         el.onerror = () => reject(new Error('Could not load ' + src));
