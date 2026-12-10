@@ -41,6 +41,25 @@ document.getElementById('fly-close').addEventListener('click', () => setFlyout(f
 // SAWO model presets — one list per room style
 const PRESET_ON = 'preset-btn active py-2 px-2.5 rounded-lg text-left bg-cedar-500/10 border border-cedar-500/80 text-white transition';
 const PRESET_OFF = 'preset-btn py-2 px-2.5 rounded-lg text-left bg-studio-900 border border-studio-700 text-slate-300 hover:border-studio-500 transition';
+// Left / right version of the chosen model (user 2026-12-10): one pill per door side the model has a plan for (LS / RS, LL / RL, MS ...).
+// Several: buttons that switch the door (the plan, heater side and 3D follow); one: a note. Lives under the model picker (#preset-grid).
+function renderVariantRow() {
+  const grid = document.getElementById('preset-grid'); if (!grid) return;
+  let row = document.getElementById('mdd-ver');
+  const m = RL_MODEL_BY_ID[rlModelId()];
+  const bySide = {};   // one pill per door side; MIL + MRL are both centre doors, so they share one pill
+  (m && m.doors ? m.doors : []).forEach(c => { const k = mfDoorLetter(c); (bySide[k] = bySide[k] || []).push(c.replace(/^\d+/, '')); });
+  const codes = ['L', 'M', 'R'].filter(k => bySide[k]);
+  if (typeof renderModelFilter === 'function') renderModelFilter();   // the filter results mark the chosen model
+  if (!codes.length) { if (row) row.remove(); return; }
+  if (!row) { row = document.createElement('div'); row.id = 'mdd-ver'; row.className = 'mdd-ver'; grid.appendChild(row); }
+  const NAME = { L: 'Left door', R: 'Right door', M: 'Centre door' }, SIDE = { L: 'left', R: 'right', M: 'center' };
+  row.innerHTML = '<div class="mdd-ver-title">' + (codes.length > 1 ? 'Version' : 'Version (only one)') + '</div><div class="mdd-ver-btns">'
+    + codes.map(k => `<button type="button" class="mdd-ver-btn${state.doorPos === SIDE[k] ? ' on' : ''}" data-side="${SIDE[k]}"${codes.length < 2 ? ' disabled' : ''}>${NAME[k]}<small>${bySide[k].map(x => m.t === 'compact' ? m.c : m.c + x).join(' / ')}</small></button>`).join('') + '</div>';
+  row.querySelectorAll('.mdd-ver-btn').forEach(b => b.addEventListener('click', () => {
+    const d = document.querySelector(`.doorpos-btn[data-doorpos="${b.dataset.side}"]`); if (d) d.click();
+  }));
+}
 function renderPresetGrid() {
   document.getElementById('preset-heading').textContent = STYLE_LABEL[state.frontStyle] || 'Models';
   // Dropdown of every real SAWO model of this room style (ROOM_MODELS, matched with its plan: js/core/layout-pick.js)
@@ -60,14 +79,16 @@ function renderPresetGrid() {
   const sub = cur ? catLabel(cur.cat) : 'Choose a model';
   // Same room style and same list: update the picker in place (no re-draw), so an open list does not hide and re-show or jump (user 2026-12-10)
   const liveRoot = grid.querySelector('.mdd');
-  if (liveRoot && grid.dataset.mddStyle === state.frontStyle) {
+  const mfKey = state.frontStyle + '|' + (typeof mfSig === 'function' ? mfSig() : '');
+  if (liveRoot && grid.dataset.mddStyle === mfKey) {
     liveRoot.querySelector('.mdd-code').textContent = cur ? cur.c : 'Custom size';
     const subEl = liveRoot.querySelector('.mdd-sub'), dotEl = liveRoot.querySelector('.mdd-dot');
     if (subEl) subEl.textContent = sub; if (dotEl) dotEl.hidden = !sub;
     liveRoot.querySelectorAll('.mdd-opt').forEach(o => { const on = o.dataset.key === state.preset; o.classList.toggle('on', on); o.setAttribute('aria-selected', on); });
+    renderVariantRow();
     return;
   }
-  grid.dataset.mddStyle = state.frontStyle;
+  grid.dataset.mddStyle = mfKey;
   let html = '<div class="mdd">'
     + '<button type="button" class="mdd-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="mdd-panel">'
     + `<span class="mdd-code">${cur ? cur.c : 'Custom size'}</span>`
@@ -75,15 +96,18 @@ function renderPresetGrid() {
     + '<svg class="mdd-chev" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>'
     + `<div class="mdd-panel" id="mdd-panel" role="listbox" aria-label="${STYLE_LABEL[state.frontStyle] || 'Models'}" hidden>`;
   groups.forEach(([cat, label]) => {
-    const ms = models.filter(m => m.cat === cat && presetOf(m));
+    const ms = models.filter(m => m.cat === cat && presetOf(m) && (typeof mfMatch !== 'function' || mfMatch(m, 'type')));
     if (!ms.length) return;
     html += `<div class="mdd-sec" role="group" aria-label="${label}"><div class="mdd-group" aria-hidden="true">${label}</div><div class="mdd-grid">`
       + ms.map(m => { const k = presetOf(m), on = k === state.preset;
         return `<button type="button" role="option" aria-selected="${on}" tabindex="-1" class="mdd-opt${on ? ' on' : ''}" data-key="${k}">${m.c}</button>`; }).join('')
       + '</div></div>';
   });
+  const shown = models.filter(m => presetOf(m) && (typeof mfMatch !== 'function' || mfMatch(m, 'type'))).length, total = models.filter(m => presetOf(m)).length;
+  if (shown < total) html += `<div class="mdd-filtered">${shown ? `Filtered: ${shown} of ${total} shown` : 'No model of this room type matches the filters'}</div>`;
   html += '</div></div>';
   grid.innerHTML = html;
+  renderVariantRow();
   const root = grid.querySelector('.mdd'), trig = root.querySelector('.mdd-trigger'), panel = root.querySelector('.mdd-panel');
   const opts = [...panel.querySelectorAll('.mdd-opt')];
   const setOpen = (o, focusTrig) => {
@@ -227,7 +251,7 @@ document.querySelectorAll('.unit-btn').forEach(b => {
 document.querySelectorAll('.front-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     // picking a room style loads that style's default model (size, bench, heater)
-    applyPreset(STYLE_DEFAULT_PRESET[btn.dataset.front]);
+    selectModel(STYLE_DEFAULT_PRESET[btn.dataset.front]);   // selectModel also moves the door to a side the model's plan has (else the door and heater overlapped, 2026-12-10)
   });
 });
 
@@ -237,6 +261,7 @@ document.querySelectorAll('.doorpos-btn').forEach(btn => {
     setActiveGroup('.doorpos-btn', btn, ['active', 'bg-studio-800', 'border-cedar-500/70', 'text-white'], ['bg-studio-900', 'border-studio-700', 'text-slate-400']);
     state.doorPos = btn.dataset.doorpos;
     buildSauna();
+    renderVariantRow();
   });
 });
 

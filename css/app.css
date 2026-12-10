@@ -263,6 +263,53 @@
 .hfin-btn[aria-pressed="true"] .fx-swatch { box-shadow: 0 0 0 2px #6f4421, 0 0 0 4px #ffe9d1, 0 2px 6px rgba(0,0,0,0.35); }
 .hfin-btn:focus-visible .fx-swatch { outline:2px solid #fff; outline-offset:5px; }
 
+/* Left / right version of the chosen model (renderVariantRow in js/ui/events.js) */
+#preset-grid .mdd-ver { margin-top: 10px; }
+#preset-grid .mdd-ver-title { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #ffe9d1; margin: 0 2px 6px; }
+#preset-grid .mdd-ver-btns { display: flex; gap: 6px; }
+#preset-grid .mdd-ver-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 10px; border: 1px solid rgba(255,233,209,.22); background: rgba(40,20,6,.30); color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .12s, border-color .12s; }
+#preset-grid .mdd-ver-btn small { font-size: 10px; font-weight: 500; opacity: .75; letter-spacing: .04em; }
+#preset-grid .mdd-ver-btn:hover:not(:disabled) { background: rgba(40,20,6,.46); border-color: rgba(255,233,209,.55); }
+#preset-grid .mdd-ver-btn.on { background: #ffe9d1; border-color: #ffe9d1; color: #5a3516; }
+#preset-grid .mdd-ver-btn:disabled { cursor: default; }
+
+/* ===== Model filter (js/ui/model-filter.js): funnel button + inline chip panel in the models card ===== */
+.mf-btn { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 8px; flex: none;
+  border: 1px solid rgba(255,233,209,.22); background: rgba(40,20,6,.30); color: rgba(255,233,209,.9); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.mf-btn:hover { background: rgba(40,20,6,.46); border-color: rgba(255,233,209,.5); color: #fff; }
+.mf-btn.on { border-color: #ffe9d1; color: #fff; }
+.mf-btn[aria-expanded="true"] { background: #ffe9d1; color: #5a3516; }
+.mf-btn:focus-visible { outline: 2px solid #ffe9d1; outline-offset: 2px; }
+.mf-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 9999px; background: #ffe9d1; color: #5a3516; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.mf-btn[aria-expanded="true"] .mf-badge { background: #8c5e38; color: #fff; }
+.mf-panel { padding: 10px; border-radius: 12px; background: rgba(40,20,6,.26); border: 1px solid rgba(255,233,209,.18); display: flex; flex-direction: column; gap: 9px; }
+.mf-panel[hidden] { display: none; }
+.mf-panel:not([hidden]) { animation: mdd-in .16s ease-out; }
+.mf-gl { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #ffe9d1; margin: 0 1px 5px; }
+.mf-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mf-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 9999px; border: 1px solid rgba(255,233,209,.22);
+  background: rgba(255,255,255,.06); color: #fff; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: background .12s, border-color .12s, opacity .12s; }
+.mf-chip:hover:not(:disabled):not(.on) { background: rgba(40,20,6,.40); border-color: rgba(255,233,209,.55); }
+.mf-chip.on { background: #ffe9d1; border-color: #ffe9d1; color: #5a3516; }
+.mf-chip:disabled { opacity: .38; cursor: not-allowed; }
+.mf-chip:focus-visible { outline: 2px solid #ffe9d1; outline-offset: 2px; }
+.mf-n { font-size: 10px; font-weight: 600; opacity: .7; }
+.mf-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; border-top: 1px solid rgba(255,233,209,.16); font-size: 11.5px; color: rgba(255,255,255,.85); }
+.mf-foot b { color: #fff; }
+.mf-clear { border: 0; background: none; padding: 2px 0; color: #ffe9d1; font: inherit; font-size: 11.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.mf-clear:hover { color: #fff; }
+.mf-res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 214px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+.mf-hit { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 42px; padding: 4px; border-radius: 8px;
+  border: 1px solid rgba(255,233,209,.22); background: rgba(40,20,6,.30); color: #fff; font: inherit; cursor: pointer; transition: background .12s, border-color .12s; }
+.mf-hit b { font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.mf-hit small { font-size: 9.5px; font-weight: 500; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mf-hit:hover:not(.on) { background: rgba(40,20,6,.46); border-color: rgba(255,233,209,.55); }
+.mf-hit.on { background: #ffe9d1; border-color: #ffe9d1; color: #5a3516; }
+.mf-hit:focus-visible { outline: 2px solid #ffe9d1; outline-offset: 2px; }
+.mf-none { font-size: 11.5px; color: rgba(255,255,255,.8); padding: 6px 2px; }
+#preset-grid .mdd-filtered { margin: 10px 2px 2px; font-size: 10.5px; color: rgba(255,233,209,.85); font-style: italic; }
+@media (prefers-reduced-motion: reduce) { .mf-panel:not([hidden]) { animation: none; } }
+
 
   /* On-demand loading (js/core/lazy.js): thin progress bar on the top edge, pulse on the clicked button, nothing dimmed or blurred */
   #lazy-bar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 10000; pointer-events: none; opacity: 0; border-radius: 0 3px 3px 0;

@@ -256,23 +256,25 @@ function buildSauna() {
       const openBottom = FLY + 0.02, openTop = topIn - headerH, openH = openTop - openBottom;
       const postFar = compact ? 0.085 : 0.055, postHinge = compact ? 0.055 : 0;
       const frameW = compact ? OW - postFar - postHinge : 0.66;
-      const doorCx = s * (OW / 2 - postHinge - frameW / 2);
+      const midDoor = !compact && state.doorPos === 'center';   // standard front with the door in the middle (plans xxxxMD / MS / MIL...): panels on both sides (user 2026-12-10)
+      const doorCx = midDoor ? 0 : s * (OW / 2 - postHinge - frameW / 2);
       const hz = halfD + wallT / 2;
       accFront = { style: compact ? 'compact' : 'standard', s, doorCx, doorW: frameW,
-                   headerY: openTop + 0.068, signZ: fz + 0.007, fz, panelW: OW - frameW - postFar };
+                   headerY: openTop + 0.068, signZ: fz + 0.007, fz, panelW: midDoor ? (OW - frameW - 2 * postFar) / 2 : OW - frameW - postFar };
 
       // wood-panel part (standard only): panel between the far corner post and the door frame
-      const panelW = OW - frameW - postFar;
-      if (!compact && panelW > 0.02) {
-        const panelCx = -s * (OW / 2 - postFar - panelW / 2);
+      const panelW = midDoor ? (OW - frameW - 2 * postFar) / 2 : OW - frameW - postFar;
+      (!compact && panelW > 0.02 ? (midDoor ? [-1, 1] : [-s]) : []).forEach(psg => {
+        const panelCx = psg * (OW / 2 - postFar - panelW / 2);
         const pm = createPanelMaterial(state.species, state.orientation, panelW, H);
         addBox(saunaGroup, panelW, H, wallT, exteriorWallMat, panelCx, bodyY, hz);
         addBox(saunaGroup, panelW, H, 0.014, pm, panelCx, bodyY, halfD - 0.007);
         clad(panelW, H, panelCx, bodyY, fz + 0.001, 0);
-        if (panelW > 0.2) addControlUnit(panelCx, 1.3, fz);        // SAWO control unit on the panel
-      }
+        if (panelW > 0.2 && psg === -s) addControlUnit(panelCx, 1.3, fz);        // SAWO control unit on the panel (left of a right-hinged door)
+      });
       // far corner post (+ hinge-side post on compact)
       addBox(saunaGroup, postFar, H, fd, shellTrim, -s * (OW / 2 - postFar / 2), bodyY, fcz);
+      if (midDoor) addBox(saunaGroup, postFar, H, fd, shellTrim, s * (OW / 2 - postFar / 2), bodyY, fcz);
       if (postHinge) addBox(saunaGroup, postHinge, H, fd, shellTrim, s * (OW / 2 - postHinge / 2), bodyY, fcz);
 
       // header above the door with badge
@@ -290,7 +292,7 @@ function buildSauna() {
       addBox(saunaGroup, frameW, 0.03, fd, shellTrim, doorCx, openBottom + 0.015, fcz);
       addBox(saunaGroup, frameW, 0.025, fd, shellTrim, doorCx, openTop + 0.0125, fcz);
 
-      const hingeX0 = s * (OW / 2 - postHinge - jamb), inW = frameW - 2 * jamb;
+      const hingeX0 = midDoor ? doorCx + s * (frameW / 2 - jamb) : s * (OW / 2 - postHinge - jamb), inW = frameW - 2 * jamb;
       const leafW = compact ? Math.min(0.62, inW) : inW;                    // compact: door 0.62 m (plan), fixed glass for the rest
       addDoorLeaf(s, leafW, openH - 0.06, hingeX0, openBottom + 0.03, halfD + wallT * 0.45, compact ? 1.08 : 0.72);
       if (compact && inW - leafW > 0.02) addBox(saunaGroup, inW - leafW, openH - 0.06, 0.012, glassMat, hingeX0 - s * (leafW + (inW - leafW) / 2), openBottom + 0.03 + (openH - 0.06) / 2, halfD + wallT * 0.45, false, false);

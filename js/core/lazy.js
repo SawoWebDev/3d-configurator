@@ -68,7 +68,7 @@ const LAZY = (() => {
 
   const loadScripts = files => Promise.all(files.map(src => new Promise((ok, fail) => {
     const el = document.createElement('script');
-    el.src = src; el.async = false;                      // async = false keeps the listed order
+    el.src = src + '?v=20261210-9'; el.async = false;                      // async = false keeps the listed order
     el.onload = () => { doneUnits++; ok(); }; el.onerror = () => fail(new Error('Could not load ' + src));
     document.body.appendChild(el);
   })));

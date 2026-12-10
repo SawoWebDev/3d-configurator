@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- ?v= busts the browser cache: bump it when css/app.css or a js/ file changes (an old cached app.css left the model picker unstyled, 2026-12-09) -->
-  <link rel="stylesheet" href="css/app.css?v=20261210-5" />
+  <link rel="stylesheet" href="css/app.css?v=20261210-9" />
   <!-- Import Map for Three.js & OrbitControls -->
   <script type="importmap">
     {
@@ -117,7 +117,15 @@
 
           <!-- SAWO Standard Model Presets -->
           <div class="space-y-2.5 bg-studio-850/80 p-3.5 rounded-xl border border-studio-700/60">
-            <h3 id="preset-heading" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Standard Models</h3>
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="preset-heading" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Standard Models</h3>
+              <!-- Model filter (js/ui/model-filter.js): funnel button + inline chip panel -->
+              <button id="mf-btn" type="button" class="mf-btn" aria-expanded="false" aria-controls="mf-panel" title="Filter models: room type, door side, bench layout, people">
+                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14l-5.5 6.4v4.6l-3 1.5v-6.1z"/></svg>
+                <span>Filter</span><span id="mf-badge" class="mf-badge" hidden>0</span>
+              </button>
+            </div>
+            <div id="mf-panel" class="mf-panel" hidden></div>
             <!-- kept for the JS that writes it; hidden because the picker button already shows the model -->
             <span id="preset-active-label" hidden>1214RS Small</span>
             <div id="preset-grid"></div>
@@ -766,6 +774,8 @@
 
     const FILES = [
       'js/data/catalog.js',
+      'js/data/room-layouts.js',
+      'js/core/layout-pick.js',
       'js/data/heater-dims.js',
       'js/core/scene.js',
       'js/core/textures.js',
@@ -787,8 +797,10 @@
       'js/ui/cad-dimensions.js',
       'js/ui/camera-presets.js',
       'js/ui/zoom-buttons.js',
+      'js/ui/top-view.js',
       'js/ui/door.js',
       'js/ui/panels.js',
+      'js/ui/model-filter.js',
       'js/ui/events.js',
       'js/main.js'
     ];
@@ -798,7 +810,7 @@
     try {
       await Promise.all(FILES.map(src => new Promise((resolve, reject) => {
         const el = document.createElement('script');
-        el.src = src;
+        el.src = src + '?v=20261210-9';
         el.async = false;                                   // all download together, run in the listed order
         el.onload = () => { done++; ldFill.style.width = Math.round(done / (FILES.length + 2) * 90) + '%'; resolve(); };
         el.onerror = () => reject(new Error('Could not load ' + src));
