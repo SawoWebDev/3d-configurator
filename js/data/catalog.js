@@ -41,13 +41,15 @@ const SAWO_PRESETS = {
   'S2020':  { style: 'door',      label: '2020RL Suite',    sub: 'Classic · L-bench',    width: 200, depth: 200, height: 212, bench: 'lshape',    heater: 'sawo30_nb' },
   'G1414RS':{ style: 'glasswall', label: '1414RS Glass',    sub: 'Best seller · 1–3 people', width: 136, depth: 137, height: 212, bench: 'straight2', heater: 'sawo30_nb' },
   'G1922':  { style: 'glasswall', label: '1922RL Glass',    sub: 'Glass · L lower bench', width: 223, depth: 185, height: 212, bench: 'llower', heater: 'sawo30_nb' },
-  'G2020':  { style: 'glasswall', label: '2020RL Glass',    sub: 'Glass · L-bench',      width: 200, depth: 200, height: 212, bench: 'lshape',    heater: 'sawo30_nb' },
+  'G2020':  { style: 'glasswall', label: '2020RL Glass',    sub: 'Glass · Middle L',     width: 200, depth: 200, height: 212, bench: 'llower',    heater: 'sawo30_nb' },   // 2020MRL = Middle L (lower bench only on the side, user 2026-12-10)
   'G2022MD':{ style: 'glasswall', label: '2022MD Glass',    sub: 'Glass · wall heater, side benches', width: 223, depth: 206, height: 212, bench: 'sides', heater: 'sawo30_wall_nb' },   // SAWO 2022MD plan: 2.23 x 2.06 m, ext. H 2.12, 7.21 m3, TH4-WL 8.0 kW
   'C1310MS':{ style: 'compact',   label: '1310MS Compact',  sub: '1 person',             width: 95,  depth: 127, height: 210, bench: 'compact', heater: 'hes_mn' },   // SAWO plan: 0.95 x 1.27 m + 0.35 m step (0.79 wide), HES-MN 3.0 kW hidden
   'C1313MS':{ style: 'compact',   label: '1313MS Compact',  sub: '2 people',             width: 127, depth: 127, height: 210, bench: 'compact', heater: 'hes_mn' },   // plan: 1.27 x 1.27 m + 0.35 m step (1.09 wide)
 };
 const STYLE_DEFAULT_PRESET = { door: '1214RS', glasswall: 'G1922', compact: 'C1310MS' };
 const STYLE_LABEL = { door: 'Standard Models', glasswall: 'Glass Front Models', compact: 'Compact Models' };
+
+const HELIUS_NS = { W: 0.861, D: 0.19, H: 0.655 };   // Helius NS 861 W x 655 H mm (sawo.com spec table); depth 190 mm = top-frame depth measured on the user's side drawing at 655 mm high (the table says 230 mm)
 
 const SAWO_HEATERS = [
   {
@@ -88,12 +90,27 @@ const SAWO_HEATERS = [
     id: 'hes_mn',
     name: 'SAWO Helius Mini NS (HES-MN)',
     series: 'Special',
-    kwRange: [3.0],             // from the user's 1310MS / 1313MS plans: HES-MN 3.0 kW = the Helius Mini NS, behind the back panel (480 x 200 x 600 mm, 750 with the hood)
-    minKw: 3.0,
+    kwRange: [2.0, 2.7, 3.0],   // sawo.com Helius Mini NS: HES-MN-20NS-Z / 27NS-Z / 30NS-Z; the user's 1310MS / 1313MS plans use the 3.0 kW (HES-MN), behind the back panel (480 x 200 x 600 mm, 750 with the hood)
+    kwRooms: { 2.0: [1.5, 2.5], 2.7: [2.0, 3.5], 3.0: [2.0, 4.0] },   // sauna room volume (m3) min-max per size, from the sawo.com spec table
+    minKw: 2.0,
     maxKw: 3.0,
-    stonesKg: 20,               // TODO unconfirmed
+    stonesKg: 17,               // 37 lb on the sawo.com spec table
     shape: 'wall_hidden',       // js/modules/heater-helius-mini-ns.js, placed by build-sauna.js behind the back panel
+    compactOnly: true,          // offered only in the compact rooms (the picker shows the compact pair there, the other heaters elsewhere)
     desc: 'Small stainless heater with a stone hood, built in behind the back panel of the compact rooms'
+  },
+  {
+    id: 'helius_ns',
+    name: 'SAWO Helius NS',
+    series: 'Special',
+    kwRange: [4.5, 6.0, 7.5, 9.0],   // sawo.com Helius NS: HES-45NS-G-P-C / 60 / 75 / 90
+    kwRooms: { 4.5: [3, 6], 6.0: [5, 9], 7.5: [7, 13], 9.0: [8, 14] },   // sauna room volume (m3) min-max per size, from the sawo.com spec table
+    minKw: 4.5,
+    maxKw: 9.0,
+    stonesKg: 17,               // 37 lb on the sawo.com spec table
+    shape: 'wall_hidden',       // hidden behind the back panel like the Helius Mini NS; drawn as a plain stainless box (HELIUS_NS size), it cannot be seen
+    compactOnly: true,
+    desc: 'Slim stainless heater, hidden behind the benches / back panel; for the larger compact rooms'
   },
   {
     id: 'aries_corner_nb',
@@ -318,8 +335,9 @@ const state = {
   heaterId: 'sawo30_nb',   // default heater in every room (user, 2026-12-08)
   heaterSeriesFilter: 'all',
   heaterPos: 'auto',        // 'auto' | 'left' | 'right'
+  planCode: null,           // version of the model on one door side (2020MRL: 'MIL' | 'MRL'); null = the one in the model's name
   cutaway: false,
-  showDims: true,
+  showDims: false,         // hidden after loading; the intro hand (main.js) or the Dimensions button turns them on (user 2026-12-10)
   cameraMode: 'orbit',
   accSet: 'none',           // default on load = no accessories (user, 2026-12-08); 'none' | 'basic' | 'essential' | 'traditional' | 'signature' | 'dragon'
   accVariant: 'natural',    // 'natural' | 'black' (Signature & Dragon only)

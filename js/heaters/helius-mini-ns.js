@@ -14,8 +14,11 @@
 'use strict';
 
 
+// SAWO sticker (shared with the Helius NS module)
+const HELIUS_BADGE_IMG = 'assets/heaters/shared/badge.png';
+
 const buildHeliusMiniNSHeater = (() => {
-  const BADGE = 'assets/heaters/shared/badge.png';
+  const BADGE = HELIUS_BADGE_IMG;
   const cache = {};
   let env = null, shared = null;
   const { W, D, BODY_H, HOOD_H } = HELIUS_MINI;

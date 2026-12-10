@@ -12,22 +12,23 @@
 const DIM_INTRO = { delay: 0.5, stagger: 0.18, grow: 1.5, cap: 0.06 };   // seconds; cap = half length of the T end (m)
 let dimIntroTime = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1e3 : 0;
 let dimIntroLast = null;
+// restart the grow-in (each line from its middle, numbers counting up) when the dimensions are switched on (user 2026-12-10)
+function dimReplayIntro() { if (dimIntroTime < 1e3) dimIntroTime = DIM_INTRO.delay - 0.05; }
 let dimLines = [];
+const DIM_LINE_COLOR = 0x5a3516;   // dark brown lines (user 2026-12-10)
+const DIM_LABEL_ORDER = 20;        // labels render after the lines (renderOrder 0), so they stay in front
 
 function drawDimensionLabel(c, text) {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+  // dark brown pill, white text (user 2026-12-10)
+  ctx.fillStyle = '#5a3516';
   ctx.beginPath();
   ctx.roundRect(16, 10, 224, 44, 12);
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(175, 133, 100, 0.9)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = '#2c1a0e';
+  ctx.fillStyle = '#ffffff';
   ctx.font = '700 21px Montserrat, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -45,16 +46,18 @@ function createDimensionLabel(flatTurn) {
   if (flatTurn === null) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     sprite.scale.set(0.68, 0.17, 1);
+    sprite.renderOrder = DIM_LABEL_ORDER;   // drawn after the lines, so a line never crosses the label
     return sprite;
   }
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.19),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
   mesh.rotation.set(-Math.PI / 2, 0, flatTurn);
+  mesh.renderOrder = DIM_LABEL_ORDER;
   return mesh;
 }
 
 function addDimLine(p1, p2, axisName, valueCm, labelOffset, flatTurn = null) {
-  const lineMat = new THREE.LineBasicMaterial({ color: 0xaf8564, transparent: true, opacity: 0.85 });
+  const lineMat = new THREE.LineBasicMaterial({ color: DIM_LINE_COLOR });
   const segment = () => {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), lineMat);
     line.frustumCulled = false;            // its points move every frame
@@ -80,8 +83,9 @@ function setSegment(line, a, b) {
 // Called every frame (js/main.js): grows the lines. Ground lines (W, D) have flat T ends; the height's face the camera.
 function updateDimensions() {
   const now = performance.now() / 1000;
-  // capped step, so a slow first frame (shader compile) does not skip the animation
-  if (dimIntroLast !== null) dimIntroTime += Math.min(now - dimIntroLast, 0.05);
+  // The intro clock starts only when index.html has finished the loading fade-in (window.introGo).
+  // Capped step, so a slow first frame (shader compile) does not skip the animation.
+  if (window.introGo && dimIntroLast !== null) dimIntroTime += Math.min(now - dimIntroLast, 0.05);
   dimIntroLast = now;
 
   dimLines.forEach((d, i) => {

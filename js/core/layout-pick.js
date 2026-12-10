@@ -76,12 +76,15 @@ function rlMirror(layout) {
 // (custom size, or another bench layout picked by hand) the nearest plan of the bench family. Then the door on the wanted
 // side (mirrored L <-> R when only the other hand exists).
 let rlCache = {};
-function rlPick(benchLayout, frontStyle, doorPos, widthCm, depthCm, modelId) {
+function rlPick(benchLayout, frontStyle, doorPos, widthCm, depthCm, modelId, planCode) {
   const fam = RL_FAMILY[benchLayout];
   if (!fam || frontStyle === 'compact') return null;
   const model = modelId && RL_MODEL_BY_ID[modelId];
   if (!model || model.f !== fam) modelId = null;   // another bench layout was picked: the model's plans no longer apply
-  const ck = [fam, frontStyle, doorPos, widthCm, depthCm, modelId].join('|');
+  // Version of the model to draw when it has several plans on the same door side (2020MRL: MIL = heater right, MRL = heater left):
+  // the one picked in the Version row, else the one in the model's own name (2020MRL -> MRL).
+  const pref = modelId ? (planCode || model.c.replace(/^\d+/, '')) : null;
+  const ck = [fam, frontStyle, doorPos, widthCm, depthCm, modelId, pref].join('|');
   if (rlCache[ck] !== undefined) return rlCache[ck];
   const type = frontStyle === 'glasswall' ? 'glassfront' : 'standard';
   const want = doorPos === 'left' ? 'L' : doorPos === 'right' ? 'R' : 'M';
@@ -94,7 +97,8 @@ function rlPick(benchLayout, frontStyle, doorPos, widthCm, depthCm, modelId) {
     if (side === want) doorPen = 0;
     else if (want !== 'M' && side !== 'M') { mirror = true; doorPen = 0.25; }   // L <-> R: mirror the plan
     else doorPen = 1.0;                                                         // centre door asked, side door found (or the reverse)
-    const score = (modelId ? 0 : Math.abs(Math.log(W / e.w)) + Math.abs(Math.log(D / e.d)) + (e.t === type ? 0 : 3)) + doorPen;
+    const prefBonus = pref && key === modelId + '-' + pref ? -0.5 : 0;   // beats a tie between plans of one door side
+    const score = prefBonus + (modelId ? 0 : Math.abs(Math.log(W / e.w)) + Math.abs(Math.log(D / e.d)) + (e.t === type ? 0 : 3)) + doorPen;
     if (!best || score < best.score) best = { score, key, mirror };
   });
   const out = best ? { key: best.key + (best.mirror ? ' (mirrored)' : ''), planKey: best.key, mirror: best.mirror,
@@ -103,7 +107,7 @@ function rlPick(benchLayout, frontStyle, doorPos, widthCm, depthCm, modelId) {
   return out;
 }
 
-function rlPickForState() { return rlPick(state.benchLayout, state.frontStyle, state.doorPos, state.width, state.depth, rlModelId()); }
+function rlPickForState() { return rlPick(state.benchLayout, state.frontStyle, state.doorPos, state.width, state.depth, rlModelId(), state.planCode); }
 
 // Heater side ('left' | 'right') the plan puts the heater on, or null when there is no plan (compact rooms keep the old rule).
 function rlHeaterSide() {

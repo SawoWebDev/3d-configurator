@@ -2071,17 +2071,25 @@ function renderAccessoryUI() {
 }
 
 // Reference photo popup: close with the X, a click on the backdrop, or Escape.
-function accPhotoToggle(open) {
+function accPhotoToggle(open, imgId = 'acc-preview', nameId = 'acc-preview-name', openerId = 'acc-preview-open') {
   const modal = document.getElementById('acc-photo-modal');
   if (open) {
-    document.getElementById('acc-photo-full').src = document.getElementById('acc-preview').src;
-    document.getElementById('acc-photo-title').textContent = document.getElementById('acc-preview-name').textContent;
+    const full = document.getElementById('acc-photo-full');
+    full.src = document.getElementById(imgId).src;
+    full.alt = document.getElementById(imgId).alt;
+    document.getElementById('acc-photo-title').textContent = document.getElementById(nameId).textContent;
+    modal.dataset.opener = openerId;                       // where the focus goes back to on close
   }
   modal.classList.toggle('hidden', !open);
   modal.classList.toggle('flex', open);
-  document.getElementById(open ? 'acc-photo-close' : 'acc-preview-open').focus();
+  document.getElementById(open ? 'acc-photo-close' : (modal.dataset.opener || 'acc-preview-open')).focus();
 }
 document.getElementById('acc-preview-open').addEventListener('click', () => accPhotoToggle(true));
+// Selected heater photo opens in the same popup (user 2026-12-10)
+(function () {
+  const hp = document.getElementById('heater-preview-open');
+  if (hp) hp.addEventListener('click', () => accPhotoToggle(true, 'heater-preview', 'heater-preview-name', 'heater-preview-open'));
+})();
 document.getElementById('acc-photo-close').addEventListener('click', () => accPhotoToggle(false));
 document.getElementById('acc-photo-modal').addEventListener('click', e => { if (e.target.id === 'acc-photo-modal') accPhotoToggle(false); });
 document.addEventListener('keydown', e => {

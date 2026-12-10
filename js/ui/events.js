@@ -22,6 +22,7 @@ const FLY_TITLES = { shell: 'SAWO Sauna Room', wood: 'Timber & Benches', interio
 let flyTab = 'shell';
 function setFlyout(open) {
   document.getElementById('flyout').classList.toggle('hidden', !open);
+  document.getElementById('side-panel').classList.toggle('hidden', !open);   // nothing left in the panel: drop its border too (the pill menu stays)
   document.querySelectorAll('.rail-tab').forEach(b => b.classList.toggle('active', open && b.dataset.tab === flyTab));
   if (typeof onResize === 'function') onResize();   // the 3D view got wider / narrower
 }
@@ -47,18 +48,94 @@ function renderVariantRow() {
   const grid = document.getElementById('preset-grid'); if (!grid) return;
   let row = document.getElementById('mdd-ver');
   const m = RL_MODEL_BY_ID[rlModelId()];
-  const bySide = {};   // one pill per door side; MIL + MRL are both centre doors, so they share one pill
-  (m && m.doors ? m.doors : []).forEach(c => { const k = mfDoorLetter(c); (bySide[k] = bySide[k] || []).push(c.replace(/^\d+/, '')); });
-  const codes = ['L', 'M', 'R'].filter(k => bySide[k]);
-  if (typeof renderModelFilter === 'function') renderModelFilter();   // the filter results mark the chosen model
-  if (!codes.length) { if (row) row.remove(); return; }
-  if (!row) { row = document.createElement('div'); row.id = 'mdd-ver'; row.className = 'mdd-ver'; grid.appendChild(row); }
+  // One pill per door side; a side with several plans (2020MRL: MIL = heater right, MRL = heater left, both centre doors) gets one pill per plan.
   const NAME = { L: 'Left door', R: 'Right door', M: 'Centre door' }, SIDE = { L: 'left', R: 'right', M: 'center' };
-  row.innerHTML = '<div class="mdd-ver-title">' + (codes.length > 1 ? 'Version' : 'Version (only one)') + '</div><div class="mdd-ver-btns">'
-    + codes.map(k => `<button type="button" class="mdd-ver-btn${state.doorPos === SIDE[k] ? ' on' : ''}" data-side="${SIDE[k]}"${codes.length < 2 ? ' disabled' : ''}>${NAME[k]}<small>${bySide[k].map(x => m.t === 'compact' ? m.c : m.c + x).join(' / ')}</small></button>`).join('') + '</div>';
+  const bySide = {};
+  (m && m.doors ? m.doors : []).forEach(c => { const k = mfDoorLetter(c); (bySide[k] = bySide[k] || []).push(c.replace(/^\d+/, '')); });
+  const pills = [];
+  ['L', 'M', 'R'].filter(k => bySide[k]).forEach(k => {
+    const cs = bySide[k];
+    if (cs.length < 2) { pills.push({ side: SIDE[k], code: null, name: NAME[k], sub: cs.map(x => m.t === 'compact' ? m.c : m.c + x).join(' / ') }); return; }
+    cs.forEach(c => {
+      const lay = ROOM_LAYOUTS[m.id + '-' + c], hx = lay && lay.h ? (lay.h.x[0] + lay.h.x[1]) / 2 : null;
+      pills.push({ side: SIDE[k], code: c, name: NAME[k] + ' · ' + c, sub: hx === null ? c : (hx < lay.w / 2 ? 'Heater left' : 'Heater right') });
+    });
+  });
+  if (typeof renderModelFilter === 'function') renderModelFilter();   // the filter results mark the chosen model
+  if (!pills.length) { if (row) row.remove(); renderBenchRow(); return; }
+  if (!row) { row = document.createElement('div'); row.id = 'mdd-ver'; row.className = 'mdd-ver'; grid.appendChild(row); }
+  const pk = typeof rlPickForState === 'function' ? rlPickForState() : null, curCode = pk ? pk.planKey.split('-').pop() : null;
+  row.innerHTML = '<div class="mdd-ver-title">' + (pills.length > 1 ? 'Version' : 'Version (only one)') + '</div><div class="mdd-ver-btns">'
+    + pills.map(p => `<button type="button" class="mdd-ver-btn${state.doorPos === p.side && (!p.code || p.code === curCode) ? ' on' : ''}" data-side="${p.side}"${p.code ? ` data-code="${p.code}"` : ''}${pills.length < 2 ? ' disabled' : ''}>${p.name}<small>${p.sub}</small></button>`).join('') + '</div>';
   row.querySelectorAll('.mdd-ver-btn').forEach(b => b.addEventListener('click', () => {
+    state.planCode = b.dataset.code || null;   // set before the door click, which rebuilds the room
     const d = document.querySelector(`.doorpos-btn[data-doorpos="${b.dataset.side}"]`); if (d) d.click();
   }));
+  renderBenchRow();
+}
+// Bench layout of the chosen room, changed live (user 2026-12-10): one pill per bench family under the Version row.
+// A real SAWO model of the same room type and size with that layout (1919 -> 1919L) is loaded with selectModel, so door,
+// heater and top view follow its plan. With none, the benches are re-laid in the same size (build-sauna.js fits them around
+// the heater) and the room becomes 'Custom size'. A layout is greyed out below the smallest SAWO room that has it.
+const BENCH_FAMS = [['straight', 'Straight'], ['ltype', 'L-type'], ['middle-l', 'Middle L'], ['sides', 'Side benches']];
+const BENCH_FAM_MIN = (() => {   // smallest SAWO room (w, d in cm) per bench family
+  const o = {};
+  ROOM_MODELS.forEach(m => { if (!m.f) return; const c = o[m.f] || (o[m.f] = { w: Infinity, d: Infinity }); c.w = Math.min(c.w, m.w); c.d = Math.min(c.d, m.d); });
+  return o;
+})();
+const benchPresetOf = m => Object.keys(RL_PRESET_MODEL).find(k => RL_PRESET_MODEL[k] === m.id);
+// the real model of this room type and size (3 cm tolerance: 1920 = 204 cm, 1920MS = 206 cm) with bench family fam
+function benchSibling(fam) {
+  const cur = RL_MODEL_BY_ID[rlModelId()];
+  if (cur && cur.f === fam) return cur;
+  const type = state.frontStyle === 'door' ? 'standard' : state.frontStyle === 'glasswall' ? 'glassfront' : 'compact';
+  return ROOM_MODELS.find(m => m.t === type && m.f === fam && Math.abs(m.w - state.width) <= 3 && Math.abs(m.d - state.depth) <= 3 && benchPresetOf(m)) || null;
+}
+function setBenchFamily(fam) {
+  if (RL_FAMILY[state.benchLayout] === fam) return;
+  const sib = benchSibling(fam);
+  if (sib) { selectModel(benchPresetOf(sib)); return; }
+  const bench = RL_BENCH_OF_FAMILY[fam];
+  const btn = document.querySelector(`.bench-btn[data-bench="${bench}"]`);
+  if (btn) setActiveGroup('.bench-btn', btn, ['active', 'bg-cedar-500/10', 'border-cedar-500/80', 'text-white'], ['bg-studio-900', 'border-studio-700', 'text-slate-300']);
+  state.benchLayout = bench;
+  state.preset = null;   // no SAWO model has this layout in this size: say so instead of keeping the old model code
+  document.getElementById('preset-active-label').textContent = 'Custom Size';
+  renderPresetGrid();
+  renderHeaterList();
+  buildSauna();
+}
+// L-type = upper AND lower bench on the side leg (user 2026-12-10). It is offered only where both levels fit: deep enough for the back benches
+// plus a floor in front (inner depth >= 1.35 m; SAWO's smallest L room 1515L is 1.37 m inside), and with a centre door a leg >= 44 cm wide
+// beside the door (40 cm upper + the lower step, same rule as build-sauna.js). Re-checked on every size change, so it lights up again.
+function ltypeFitsRoom() {
+  if (state.frontStyle === 'compact') return { ok: false, why: 'Not in compact rooms' };
+  const wallT = 0.085, halfW = state.width / 200 - wallT, inD = state.depth / 100 - 2 * wallT;
+  if (inD < 1.35) return { ok: false, why: 'Too shallow' };
+  if (state.doorPos !== 'center') return halfW * 2 >= 1.30 ? { ok: true } : { ok: false, why: 'Too narrow' };
+  const dW = state.frontStyle === 'glasswall' ? Math.min(0.66, state.width / 100 - 0.28) : 0.66;
+  return halfW - dW / 2 - 0.06 >= 0.44 ? { ok: true } : { ok: false, why: 'Too narrow' };
+}
+function renderBenchRow() {
+  const grid = document.getElementById('preset-grid'); if (!grid) return;
+  let row = document.getElementById('mdd-bench');
+  if (state.frontStyle === 'compact') { if (row) row.remove(); return; }
+  if (!row) { row = document.createElement('div'); row.id = 'mdd-bench'; row.className = 'mdd-ver mdd-bench'; }
+  grid.appendChild(row);   // always after the Version row
+  const curFam = RL_FAMILY[state.benchLayout];
+  let note = '';
+  row.innerHTML = '<div class="mdd-ver-title">Bench layout</div><div class="mdd-ver-btns mdd-bench-btns">' + BENCH_FAMS.map(([f, name]) => {
+    const sib = benchSibling(f), min = BENCH_FAM_MIN[f], on = f === curFam;
+    const lt = f === 'ltype' && !sib ? ltypeFitsRoom() : { ok: true };
+    const fits = !!sib || (min && state.width >= min.w && state.depth >= min.d && lt.ok);
+    const sub = sib ? sib.c : fits ? 'Custom' : (lt.why || 'Too small');
+    const tip = sib ? `SAWO model ${sib.c}` : fits ? 'No SAWO model with this layout in this size: the benches are fitted to your room (custom)'
+      : !lt.ok ? `${lt.why}: the L-type needs room for an upper AND a lower bench on the side (make the room bigger to enable it)`
+      : `Needs a room of at least ${min.w} × ${min.d} cm`;
+    if (on && !sib) note = 'Custom layout: no SAWO model has these benches in this size.';
+    return `<button type="button" class="mdd-ver-btn${on ? ' on' : ''}" data-fam="${f}" title="${tip}"${fits || on ? '' : ' disabled'}>${name}<small>${sub}</small></button>`;
+  }).join('') + '</div>' + (note ? `<div class="mdd-bench-note">${note}</div>` : '');
+  row.querySelectorAll('.mdd-ver-btn').forEach(b => b.addEventListener('click', () => setBenchFamily(b.dataset.fam)));
 }
 function renderPresetGrid() {
   document.getElementById('preset-heading').textContent = STYLE_LABEL[state.frontStyle] || 'Models';
@@ -116,13 +193,20 @@ function renderPresetGrid() {
     else if (focusTrig) trig.focus();
   };
   root._mddClose = focusTrig => setOpen(false, focusTrig);
+  root._mddOpen = () => setOpen(true);
   if (keepOpen) { setOpen(true); panel.scrollTop = keepScroll; }
   trig.addEventListener('click', () => setOpen(panel.hidden));
   trig.addEventListener('keydown', e => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && panel.hidden) { e.preventDefault(); setOpen(true); } });
   panel.addEventListener('click', e => {
     const b = e.target.closest('.mdd-opt'); if (!b) return;
     e._mddInside = true;   // the tile is replaced by the re-draw, so the outside-click handler must not treat this click as outside
-    selectModel(b.dataset.key);   // re-draws the picker; it re-opens itself (keepOpen) and stays open until a click outside / Esc
+    // selectModel can click other buttons (door side, bench layout ...) from code: those synthetic clicks bubble to the document
+    // handler below as "outside" clicks and used to close the list for some models. Lock the closing while the pick is applied.
+    window._mddPicking = true;
+    try { selectModel(b.dataset.key); }   // re-draws the picker; it re-opens itself (keepOpen) and stays open until a click outside / Esc
+    finally { window._mddPicking = false; }
+    const live = document.querySelector('#preset-grid .mdd');   // safety net: if a re-draw still shut it, open it again
+    if (live) { const pn = live.querySelector('.mdd-panel'); if (pn && pn.hidden && live._mddOpen) live._mddOpen(); }
   });
   // Arrow keys move through the tiles (3 per row), Home/End jump; Enter/Space pick (native button)
   panel.addEventListener('keydown', e => {
@@ -138,7 +222,7 @@ function renderPresetGrid() {
   });
   if (!window._mddBound) {
     window._mddBound = true;
-    document.addEventListener('click', e => { if (e._mddInside) return; document.querySelectorAll('.mdd.open').forEach(r => { if (!r.contains(e.target)) r._mddClose(false); }); });
+    document.addEventListener('click', e => { if (e._mddInside || window._mddPicking) return; document.querySelectorAll('.mdd.open').forEach(r => { if (!r.contains(e.target)) r._mddClose(false); }); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.mdd.open').forEach(r => r._mddClose(true)); });
   }
 }
@@ -158,6 +242,7 @@ function applyPreset(key) {
   const p = SAWO_PRESETS[key];
   if (!p) return;
   state.preset = key;
+  state.planCode = null;   // a new model starts on the version in its own name (2020MRL -> MRL)
   state.frontStyle = p.style;
   state.width = p.width;
   state.depth = p.depth;
@@ -201,7 +286,7 @@ document.getElementById('inp-height').addEventListener('input', e => {
 
 // Dimension number inputs (mm or m). State and sliders stay in cm.
 const DIM_KEYS = ['width', 'depth', 'height'];
-let dimUnit = 'mm';
+let dimUnit = 'm';   // metres by default (user 2026-12-10); the 3D labels follow it (cad-dimensions.js)
 function cmToUnit(cm) { return dimUnit === 'mm' ? String(Math.round(cm * 10)) : (cm / 100).toFixed(2); }
 function unitToCm(v) { return dimUnit === 'mm' ? v / 10 : v * 100; }
 function syncDimInputs() {
@@ -295,9 +380,7 @@ document.querySelectorAll('.bstyle-btn').forEach(btn => {
 // Bench layout
 document.querySelectorAll('.bench-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    setActiveGroup('.bench-btn', btn, ['active', 'bg-cedar-500/10', 'border-cedar-500/80', 'text-white'], ['bg-studio-900', 'border-studio-700', 'text-slate-300']);
-    state.benchLayout = btn.dataset.bench;
-    buildSauna();
+    setBenchFamily(RL_FAMILY[btn.dataset.bench]);   // same as the Bench layout row in the Room tab: real SAWO model if one exists, else custom
   });
 });
 
@@ -419,8 +502,10 @@ document.getElementById('chk-shadows').addEventListener('change', e => {
   applyShadows();
 });
 applyShadows();                                   // start with the default (on)
+// CAD dimensions: off after loading (user 2026-12-10); turning them on replays the grow-in animation (cad-dimensions.js)
 document.getElementById('chk-dims').addEventListener('change', e => {
   state.showDims = e.target.checked;
+  if (state.showDims && typeof dimReplayIntro === 'function') dimReplayIntro();
   buildSauna();
 });
 document.querySelectorAll('.cam-btn').forEach(btn => {
@@ -434,7 +519,7 @@ document.getElementById('btn-reset').addEventListener('click', () => {
     frontStyle: 'glasswall', doorPos: 'center', orientation: 'horizontal', sideWindow: 'none', stoneStyle: 'split',
     species: 'hemlock', benchWood: 'aspen', benchStyle: 'classic', benchLayout: 'llower',
     shadows: true, ledOn: false, lampShow: false, backLed: true, backLedLevel: 60, backLedAura: 50, ledIntensity: 85, lampFinish: 'golden', lampWall: 'auto', lampShift: 0, ventShow: false, ventWall: 'auto', ventShift: 0, handleFinish: 'natural', heaterId: 'sawo30_nb', heaterSeriesFilter: 'all', heaterPos: 'auto',
-    cutaway: false, showDims: true, cameraMode: 'orbit',
+    cutaway: false, showDims: false, cameraMode: 'orbit', planCode: null,
     accSet: 'none', accVariant: 'natural', accHidden: {}, accMoved: {}, accRot: {}, heaterMove: null, heaterGuard: false, heaterFinish: 'steel', nordexFinish: 'black',
     scenery: 'studio', doorOpen: false
   });
@@ -457,7 +542,7 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   setHandleSwatch('natural');
   document.getElementById('inp-lamp-shift').value = 0;
   document.getElementById('chk-cutaway').checked = false;
-  document.getElementById('chk-dims').checked = true;
+  document.getElementById('chk-dims').checked = false;
   document.getElementById('chk-shadows').checked = true;
   applyShadows();
   setActiveGroup('.stone-btn', document.querySelector('.stone-btn[data-stone="split"]'), ['active', 'bg-studio-800', 'border-cedar-500/70', 'text-white'], ['bg-studio-900', 'border-studio-700', 'text-slate-400']);
@@ -528,3 +613,36 @@ document.querySelectorAll('[data-fx-sub]').forEach(el => {
   if (t) t.addEventListener('change', syncFixtureSubs);
 });
 syncFixtureSubs();
+
+
+// Telemetry minimize / maximize (toolbar button) and Copy details (info card)
+(function initInfoCardActions() {
+  const card = document.getElementById('info-card'), tog = document.getElementById('btn-info-toggle');
+  if (card && tog) tog.addEventListener('click', () => {
+    const min = !card.classList.contains('is-min');
+    card.classList.toggle('is-min', min);
+    tog.setAttribute('aria-pressed', String(!min));
+  });
+  const copy = document.getElementById('btn-copy-details');
+  if (copy) copy.addEventListener('click', async () => {
+    const t = id => (document.getElementById(id) || {}).textContent || '';
+    const lines = [
+      'SAWO Sauna Room - ' + t('topview-title').trim(),
+      'Heater: ' + t('telem-heater-name').trim() + ' (' + t('safety-badge').trim() + ')',
+      'Interior volume: ' + t('telem-raw-vol').trim(),
+      'Glass thermal penalty: ' + t('telem-glass-pen').trim(),
+      'Effective volume: ' + t('stat-eff-vol').trim(),
+      'Heater output: ' + t('stat-heater-kw').trim(),
+      'Capacity: ' + t('stat-capacity').trim(),
+      'Est. heat-up (80C): ' + t('telem-heatup').trim(),
+    ].join('\n');
+    const label = copy.querySelector('span'), old = label.textContent;
+    try { await navigator.clipboard.writeText(lines); label.textContent = 'Copied'; }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = lines; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); label.textContent = 'Copied'; } catch (_) { label.textContent = 'Copy failed'; }
+      ta.remove();
+    }
+    setTimeout(() => { label.textContent = old; }, 1400);
+  });
+})();

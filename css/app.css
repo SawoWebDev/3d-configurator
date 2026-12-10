@@ -269,9 +269,13 @@
 #preset-grid .mdd-ver-btns { display: flex; gap: 6px; }
 #preset-grid .mdd-ver-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 10px; border: 1px solid rgba(255,233,209,.22); background: rgba(40,20,6,.30); color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .12s, border-color .12s; }
 #preset-grid .mdd-ver-btn small { font-size: 10px; font-weight: 500; opacity: .75; letter-spacing: .04em; }
-#preset-grid .mdd-ver-btn:hover:not(:disabled) { background: rgba(40,20,6,.46); border-color: rgba(255,233,209,.55); }
+#preset-grid .mdd-ver-btn:hover:not(:disabled):not(.on) { background: rgba(40,20,6,.46); border-color: rgba(255,233,209,.55); }
 #preset-grid .mdd-ver-btn.on { background: #ffe9d1; border-color: #ffe9d1; color: #5a3516; }
 #preset-grid .mdd-ver-btn:disabled { cursor: default; }
+/* Bench layout of the chosen room (renderBenchRow in js/ui/events.js) */
+#preset-grid .mdd-bench-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#preset-grid .mdd-bench .mdd-ver-btn:disabled { opacity: .38; cursor: not-allowed; }
+#preset-grid .mdd-bench-note { margin: 6px 2px 0; font-size: 10.5px; line-height: 1.35; color: rgba(255,233,209,.85); }
 
 /* ===== Model filter (js/ui/model-filter.js): funnel button + inline chip panel in the models card ===== */
 .mf-btn { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 8px; flex: none;
@@ -309,6 +313,153 @@
 .mf-none { font-size: 11.5px; color: rgba(255,255,255,.8); padding: 6px 2px; }
 #preset-grid .mdd-filtered { margin: 10px 2px 2px; font-size: 10.5px; color: rgba(255,233,209,.85); font-style: italic; }
 @media (prefers-reduced-motion: reduce) { .mf-panel:not([hidden]) { animation: none; } }
+
+/* Viewport toolbar, top left of the 3D view (user 2026-12-10): one card like the Top view card, icon + label buttons,
+   the checked option filled brown. The checkbox stays in the label (visually hidden) for the js/ files. */
+.vt-bar { align-self: flex-start; width: max-content; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.9);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid #edddd0; box-shadow: 0 6px 18px rgba(90,53,22,.10); }
+.vt-group { display: flex; align-items: center; gap: 2px; margin-left: 4px; padding-left: 6px; border-left: 1px solid #edddd0; }
+.vt-group:not(:has(> .vt-btn:not([style*="none"]))) { display: none; }   /* both move tools hidden: no empty divider */
+.vt-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 9px;
+  font-size: 12px; font-weight: 600; color: #6b4a30; cursor: pointer; user-select: none; white-space: nowrap; transition: background .12s, color .12s; }
+.vt-btn:hover { background: #f3ebe1; color: #5a3516; }
+.vt-btn:has(.vt-input:checked) { background: #5a3516; color: #fff; }
+.vt-btn:has(.vt-input:checked):hover { background: #6b4223; color: #fff; }
+.vt-btn:has(.vt-input:disabled) { opacity: .4; cursor: not-allowed; }
+.vt-btn:has(.vt-input:focus-visible) { outline: 2px solid #a67853; outline-offset: 1px; }
+.vt-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; margin: 0; }
+.vt-ico { width: 15px; height: 15px; flex: none; }
+.vt-hint { align-self: flex-start; width: max-content; max-width: 440px; padding: 6px 11px; border-radius: 9px; font-size: 11.5px; line-height: 1.4; font-weight: 500;
+  background: rgba(90,53,22,.92); box-shadow: 0 6px 18px rgba(90,53,22,.16); }
+.vt-hint.text-slate-300 { color: #fff !important; }
+.vt-hint.text-amber-300 { color: #fff !important; background: rgba(180,83,9,.95); }
+@media (max-width: 640px) { .vt-btn span { display: none; } .vt-btn { padding: 0 8px; } }
+
+/* Heaters tab: SAWO sauna calculator result (renderHeaterFit in js/ui/panels.js) */
+.heater-fit-note { font-size: 11.5px; line-height: 1.4; color: rgba(255,255,255,.88); margin: -2px 0 2px; }
+.heater-fit-note b { color: #ffe9d1; font-weight: 700; }
+.fxheater-btn .fx-fit { font-style: normal; font-size: 10px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 9999px;
+  background: rgba(40,20,6,.30); color: rgba(255,255,255,.7); border: 1px solid rgba(255,233,209,.18); }
+.fxheater-btn .fx-fit.ok { background: #e7f3e4; color: #2f6b2a; border-color: #b9dbb3; }
+
+.fxheater-btn[hidden] { display: none !important; }
+.fxheater-btn .fx-fit:not(.ok) { background: rgba(180,83,9,.22); color: #ffd98a; border-color: rgba(255,217,138,.35); }
+
+/* Section menu = floating pill at the bottom centre of the 3D view (user 2026-12-10). Was a vertical rail inside the side panel. */
+.rail-pill { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 4px; padding: 5px;
+  border-radius: 9999px; background: rgba(90,53,22,.94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,233,209,.22); box-shadow: 0 10px 28px rgba(60,30,10,.30); max-width: calc(100% - 24px); }
+.rail-pill .rail-tab { flex-direction: row; flex: none; gap: 7px; width: auto; height: 38px; padding: 0 14px; border-radius: 9999px; font-size: 12px; white-space: nowrap; }
+.rail-pill .rail-tab svg { width: 20px; height: 20px; }
+.rail-pill .rail-tab.active { box-shadow: none; }
+@media (max-width: 1279px) { .rail-pill .rail-tab:not(.active) span { display: none; } .rail-pill .rail-tab:not(.active) { padding: 0 11px; } }
+
+.heater-compact-note { font-size: 11.5px; line-height: 1.45; color: rgba(255,255,255,.9); margin: 0 0 6px; padding: 8px 10px; border-radius: 10px;
+  background: rgba(40,20,6,.26); border: 1px solid rgba(255,233,209,.18); }
+.heater-compact-note[hidden] { display: none; }
+.heater-compact-note b { color: #ffe9d1; font-weight: 700; }
+
+/* the bottom-centre pill needs the room: hide the orbit hint when the 3D view is too narrow for both (side panel open on a small window) */
+@media (max-width: 1399px) { .orbit-hint { display: none; } }
+
+/* heaters that do not suit the room stay listed and selectable (user 2026-12-10): after the fitting ones, a little dimmer, with an amber note */
+.fxheater-btn.nofit img { opacity: .75; }
+.fxheater-btn.nofit.active img, .fxheater-btn.nofit:hover img { opacity: 1; }
+.heater-sel-note { font-size: 11.5px; line-height: 1.45; margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; color: #fff;
+  background: rgba(180,83,9,.30); border: 1px solid rgba(255,217,138,.40); }
+.heater-sel-note[hidden] { display: none; }
+.heater-sel-note b { color: #ffe9d1; font-weight: 700; }
+
+/* Heaters tab: all heaters with a fit note (.fxall-btn, built by renderHeaterFit) */
+.fxall-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; border-radius: 10px; cursor: pointer; text-align: center; line-height: 1.2; font: inherit;
+  background: rgba(40,20,6,.30); border: 1px solid rgba(255,233,209,.22); color: #fff; transition: background .12s, border-color .12s; }
+.fxall-btn img { width: 100%; height: 84px; object-fit: contain; border-radius: 8px; background: rgba(255,255,255,.92); padding: 4px; }
+.fxall-btn span { font-size: 11.5px; font-weight: 600; }
+.fxall-btn:hover:not(.sel) { background: rgba(40,20,6,.46); border-color: rgba(255,233,209,.55); }
+/* chosen heater: same dark tile, only a bold cream border (a filled tile washed out the name and the note; user 2026-12-10) */
+.fxall-btn.sel { border: 2px solid #ffe9d1; padding: 7px 5px; box-shadow: 0 0 0 3px rgba(255,233,209,.18); }
+.fxall-btn.nofit img { opacity: .75; }
+.fxall-btn.nofit:hover img, .fxall-btn.sel img { opacity: 1; }
+.fxall-btn .fx-fit { font-style: normal; font-size: 10px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 9999px; background: rgba(180,83,9,.22); color: #ffd98a; border: 1px solid rgba(255,217,138,.35); }
+.fxall-btn .fx-fit.ok { background: #e7f3e4; color: #2f6b2a; border-color: #b9dbb3; }
+.fxall-btn:focus-visible { outline: 2px solid #ffe9d1; outline-offset: 2px; }
+
+/* Room tab: link to the Heaters tab under the list of fitting heaters */
+.heater-seeall { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 600; color: #fff; background: rgba(40,20,6,.30); border: 1px solid rgba(255,233,209,.35); transition: background .12s, border-color .12s; }
+.heater-seeall:hover { background: rgba(255,233,209,.18); border-color: rgba(255,233,209,.7); }
+.heater-seeall:focus-visible { outline: 2px solid #ffe9d1; outline-offset: 2px; }
+
+/* ===== Info card, top right of the 3D view (user 2026-12-10): Top view + room telemetry + thermal sizing in ONE dark container ===== */
+.info-card { position: absolute; top: 68px; right: 64px; z-index: 10; width: 264px; max-height: calc(100% - 140px); overflow-y: auto; display: flex; flex-direction: column;
+  border-radius: 16px; background: rgba(33,19,9,.92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255,233,209,.16);
+  box-shadow: 0 16px 40px rgba(20,10,4,.35); color: #fff; scrollbar-width: thin; scrollbar-color: rgba(255,233,209,.4) transparent; }
+.ic-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px 6px; }
+.ic-title { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #ffe9d1; }
+.ic-sub { flex: 1; min-width: 0; text-align: right; font-size: 11px; font-weight: 600; color: rgba(255,233,209,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ic-toggle { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 0; background: rgba(255,233,209,.10); color: #ffe9d1; cursor: pointer; font-size: 14px; line-height: 1; }
+.ic-toggle:hover { background: rgba(255,233,209,.22); }
+.ic-tv-body { padding: 0 12px 10px; cursor: zoom-in; }
+.ic-svg { display: block; width: 100%; height: auto; color: rgba(255,233,209,.85); }
+.ic-legend { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 4px 2px 0; font-size: 10px; color: rgba(255,233,209,.72); }
+.ic-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.ic-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.ic-note { padding: 4px 2px 0; font-size: 10px; color: rgba(255,233,209,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ic-tel { border-top: 1px solid rgba(255,233,209,.14); padding-bottom: 10px; }
+.ic-chip { margin-left: auto; font-size: 10px; font-weight: 600; padding: 2px 9px; border-radius: 9999px; background: rgba(255,233,209,.12); color: #ffe9d1; }
+.ic-heater { display: flex; align-items: center; gap: 10px; margin: 2px 12px 8px; padding: 8px; border-radius: 12px; background: rgba(255,233,209,.07); }
+.ic-heater-img { flex: none; width: 46px; height: 46px; object-fit: contain; border-radius: 8px; background: rgba(255,255,255,.92); padding: 3px; }
+.ic-heater-txt { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.ic-heater-name { font-size: 12.5px; font-weight: 700; line-height: 1.2; color: #fff; }
+.ic-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; line-height: 1.2; padding: 3px 9px; border-radius: 9999px; border: 1px solid transparent; }
+.ic-badge i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ic-badge.ok { color: #8fe0b0; background: rgba(46,125,82,.24); border-color: rgba(143,224,176,.38); }
+.ic-badge.warn { color: #ffd98a; background: rgba(180,83,9,.28); border-color: rgba(255,217,138,.42); }
+.ic-rows { margin: 0; padding: 0 14px; }
+.ic-rows > div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 11.5px; border-top: 1px solid rgba(255,233,209,.09); }
+.ic-rows > div:first-child { border-top: 0; }
+.ic-rows dt { color: rgba(255,233,209,.7); }
+.ic-rows dd { margin: 0; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; text-align: right; }
+.ic-rows .strong dt, .ic-rows .strong dd { color: #ffe9d1; }
+.ic-rows dd.warn { color: #ffd98a; }
+.ic-rows dd.good { color: #8fe0b0; }
+/* below 1024 px the top view goes (as before); the telemetry stays, docked above the section pill */
+@media (max-width: 1023px) { .info-card { top: auto; bottom: 76px; right: 12px; } .ic-tv { display: none; } .ic-tel { border-top: 0; } }
+@media (max-width: 639px) { .info-card { display: none; } }
+
+/* ===== Header removed (user 2026-12-10): camera, Reset and Telemetry toggle live in the viewport toolbar; Spec & Cut List + Copy details in the info card ===== */
+.vt-group.vt-first { margin-left: 0; padding-left: 0; border-left: 0; }
+.vt-group.vt-first + .vt-btn, .vt-group.vt-first ~ .vt-btn:first-of-type { }
+.vt-bar > .vt-group.vt-first { margin-right: 4px; padding-right: 6px; border-right: 1px solid #edddd0; }
+button.vt-btn { border: 0; background: transparent; font-family: inherit; }
+.vt-btn.cam-btn.active, .vt-btn[aria-pressed="true"] { background: #5a3516; color: #fff; }
+.vt-btn.cam-btn.active:hover, .vt-btn[aria-pressed="true"]:hover { background: #6b4223; color: #fff; }
+.mcam { color: rgba(255,233,209,.8); }
+.mcam.active { background: #5a3516; color: #fff; }
+.info-card { transition: transform .2s ease, opacity .2s ease; }
+.info-card.is-min { transform: translateX(24px); opacity: 0; pointer-events: none; visibility: hidden; transition: transform .2s ease, opacity .2s ease, visibility 0s .2s; }
+.ic-actions { display: flex; gap: 6px; padding: 10px 14px 0; margin-top: 6px; border-top: 1px solid rgba(255,233,209,.14); }
+.ic-act { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 9px; border: 1px solid rgba(255,233,209,.28);
+  background: rgba(255,233,209,.08); color: #ffe9d1; font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap; transition: background .12s; }
+.ic-act:hover { background: rgba(255,233,209,.18); }
+.ic-act.primary { background: #fff8f0; color: #74491f; border-color: transparent; }
+.ic-act.primary:hover { background: #fff; }
+.ic-act svg { width: 14px; height: 14px; flex: none; }
+@media (max-width: 1023px) { .vt-first .vt-btn span { display: none; } }
+
+/* Info card sits under the top-right toolbar; zoom now lives in the top-left toolbar */
+.info-card { top: 56px; right: 12px; max-height: calc(100% - 68px); }
+.vt-btn.vt-sq { padding: 0 8px; }
+.vt-bar > .vt-group { margin-left: 4px; }
+@media (max-width: 1023px) { .info-card { top: auto; bottom: 76px; right: 12px; } }
+
+/* active camera button = same brown as the checked Cutaway; the legacy [class*="-btn"].active rule needs !important to be beaten */
+.vt-btn.cam-btn.active, .vt-btn.cam-btn.active:hover { background-color: #5a3516 !important; border-color: transparent !important; color: #fff !important; }
+.vt-btn.cam-btn.active:hover { background-color: #6b4223 !important; }
+.vt-btn.cam-btn:not(.active) { color: #6b4a30; }
+.info-card { top: 12px; max-height: calc(100% - 24px); }
+.vt-group.vt-first { margin-right: 4px; padding-right: 6px; border-right: 1px solid #edddd0; }
+.vt-bar > .vt-group:not(.vt-first) { margin-left: 4px; }
 
 
   /* On-demand loading (js/core/lazy.js): thin progress bar on the top edge, pulse on the clicked button, nothing dimmed or blurred */

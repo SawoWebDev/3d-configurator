@@ -20,9 +20,6 @@ function setCameraPreset(mode) {
   document.querySelectorAll('.cam-btn').forEach(btn => {
     const isMatch = btn.dataset.cam === mode;
     btn.classList.toggle('active', isMatch);
-    btn.classList.toggle('bg-studio-800', isMatch);
-    btn.classList.toggle('text-white', isMatch);
-    btn.classList.toggle('text-slate-400', !isMatch);
   });
 
   const W = state.width / 100;

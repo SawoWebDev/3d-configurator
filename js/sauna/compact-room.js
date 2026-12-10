@@ -66,11 +66,11 @@ function compactMeshMaterial() {
   if (compactMeshMat) return compactMeshMat;
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
   const c = cv.getContext('2d');
-  c.fillStyle = '#1b130e'; c.fillRect(0, 0, 128, 128);
-  c.strokeStyle = '#6b4a30'; c.lineWidth = 2;
+  c.clearRect(0, 0, 128, 128);                       // transparent: the wall wood behind shows through (user 2026-12-10: not dark brown)
+  c.strokeStyle = 'rgba(70,42,20,0.5)'; c.lineWidth = 2;
   for (let i = 0; i <= 128; i += 8) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 128); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(128, i); c.stroke(); }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  compactMeshMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, metalness: 0.3 });
+  compactMeshMat = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.8, metalness: 0.05 });
   return compactMeshMat;
 }
 
@@ -149,9 +149,12 @@ function buildCompactInterior(ctx) {
 
   // ---- hidden heater: only the dark woven grille under the ceiling shows (SAWO HES-MN 3.0 kW)
   const gy = topIn - 0.045 - 0.055, gh = 0.11, gw = Wi - 0.01;
-  addBox(g, gw, gh + 0.02, 0.02, dark, 0, gy, zb + 0.01, false);
+  // backing block behind the grille: its top face shows from above in the cutaway, so it is wall wood a shade darker (user 2026-12-10), not flat dark brown
+  const backWood = createWallMaterial(state.species, 'vertical', 0.2, 2.0); backWood.color.multiplyScalar(0.84);
+  addBox(g, gw, gh + 0.02, 0.02, backWood, 0, gy, zb + 0.01, false);
   const mesh = compactMeshMaterial().clone(); mesh.map = compactMeshMaterial().map.clone(); mesh.map.needsUpdate = true; mesh.map.repeat.set(gw / 0.06, gh / 0.06);
-  const grille = new THREE.Mesh(new THREE.PlaneGeometry(gw - 0.03, gh), mesh); grille.position.set(0, gy, zb + 0.0215); g.add(grille);
+  const grilleWood = new THREE.Mesh(new THREE.PlaneGeometry(gw - 0.03, gh), backWood); grilleWood.position.set(0, gy, zb + 0.0213); g.add(grilleWood);   // wall wood, a shade darker
+  const grille = new THREE.Mesh(new THREE.PlaneGeometry(gw - 0.03, gh), mesh); grille.position.set(0, gy, zb + 0.0218); g.add(grille);   // fine grid of slots on top
   addBoard(g, gw, 0.012, 0.03, 0, gy - gh / 2 - 0.016, zb + 0.015, { radius: 0.003 });      // frame under the grille
 
   // ---- cup (water cup) on the right wall: tapered open wooden basin, flat back on the wall, metal drain fitting with a clamp and

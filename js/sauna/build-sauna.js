@@ -34,7 +34,10 @@ function buildSauna() {
 
   const wallWoodMat = createPanelMaterial(state.species, state.orientation, W, H);
   const shellTrim = createWallMaterial(state.species, 'vertical', 1.0, 1.0);   // exterior posts, frames & cap
-  const exteriorWallMat = new THREE.MeshStandardMaterial({ color: 0x4a3622, roughness: 0.9 }); // dark core behind cladding
+  // wall core behind the cladding: seen on the cut edges in the cutaway / plan view. Same wood as the walls, slightly darker
+  // (user 2026-12-10: was a flat dark brown). Fine grain repeat so the thin end faces do not stretch the texture.
+  const exteriorWallMat = createWallMaterial(state.species, 'vertical', 0.2, 2.0);
+  exteriorWallMat.color.multiplyScalar(0.84);
 
   const hideTopAndFront = state.cutaway || state.cameraMode === 'top';
 
@@ -145,14 +148,15 @@ function buildSauna() {
   }
   // Saunova 2.0 control: black plate (box) with the cropped SAWO photo of the panel as its face (js/modules/control-img.js)
   let ctrlTex = null;
-  function addControlUnit(cx, cy, z) {
+  function addControlUnit(cx, cy, z, rotY = 0) {                            // rotY -PI/2 = on the left side wall, facing out (compact rooms)
     const w = 0.105, h = w / CTRL_ASPECT;                                    // slightly bigger than before (was 8.5 x 12.5 cm)
+    const g = new THREE.Group(); g.position.set(cx, cy, z); g.rotation.y = rotY; saunaGroup.add(g);
     // white housing: sides and a thin white bezel around the black glass plate (as on the SAWO photo)
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.4 });
-    addBox(saunaGroup, w + 0.012, h + 0.012, 0.02, whiteMat, cx, cy, z + 0.01, false);
+    addBox(g, w + 0.012, h + 0.012, 0.02, whiteMat, 0, 0, 0.01, false);
     if (!ctrlTex) { ctrlTex = new THREE.TextureLoader().load(CTRL_IMG); ctrlTex.colorSpace = THREE.SRGBColorSpace; ctrlTex.anisotropy = 8; }
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: ctrlTex, transparent: true, alphaTest: 0.5, roughness: 0.45 }));
-    face.position.set(cx, cy, z + 0.0206); saunaGroup.add(face);
+    face.position.set(0, 0, 0.0206); g.add(face);
   }
   // ---- B. BACK & SIDE WALLS ----
   addBox(saunaGroup, OW, H, wallT, exteriorWallMat, 0, bodyY, -halfD - wallT / 2);
@@ -300,10 +304,7 @@ function buildSauna() {
       if (compact) {
         // controls on the left side wall, entry step in front (as in the SAWO compact render)
         const cx = -(halfW + wallT), cz = fz - 0.28;
-        addBox(saunaGroup, 0.03, 0.2, 0.1, shellTrim, cx - 0.008, 1.3, cz);
-        addBox(saunaGroup, 0.012, 0.15, 0.07, matteBlackMetalMat, cx - 0.026, 1.3, cz, false);
-        const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 0.014), new THREE.MeshBasicMaterial({ color: 0xe0322b }));
-        sc.rotation.y = -Math.PI / 2; sc.position.set(cx - 0.033, 1.35, cz); saunaGroup.add(sc);
+        addControlUnit(cx - 0.004, 1.3, cz, -Math.PI / 2);       // same white-framed Saunova 2.0 control sticker as the standard rooms, facing out
         // entry step 0.35 m deep: width 0.79 m (1310MS) / 1.09 m (1313MS) as in the plans; plank tread on a lower slab
         const stepW = OW - (OW < 1.1 ? 0.16 : 0.18), stepZ = fz + 0.175;
         addBoard(saunaGroup, stepW, 0.04, 0.35, 0, 0.022, stepZ, { radius: 0.006 });
@@ -534,6 +535,17 @@ function buildSauna() {
   else if (layout === 'sides')     { upperD = SIDE_BENCH_W; }                 // upper benches on both side walls (2022MD), the lower bench is in the middle
   else                             { upperD = clamp(D * 0.30, 0.48, 0.60); upperLegW = clamp(W * 0.28, 0.48, 0.60);
                                      lowerVis = clamp(D * 0.15, 0.22, 0.36); lowerLegW = clamp(W * 0.185, 0.22, 0.36); }
+  // L-type legs follow the SAWO plan of the model (the 2D top view): upper leg width, and a lower step bench only where the plan has one
+  // (2020MRL has a single wide leg; 2022L has leg + step). Without a plan (custom size) the defaults above stay.
+  if (layout === 'lshape' && typeof rlPickForState === 'function') {
+    const pl = rlPickForState(), e = pl && pl.layout;
+    if (e && e.r) {
+      const legs = t => e.r.filter(r => r[0] === t && r[4] >= e.d - 0.06 && r[3] > 0.3 && (r[2] - r[1]) < e.w * 0.6).map(r => r[2] - r[1]);
+      const up = legs('U'), lo = legs('L');
+      // L-type = identical upper AND lower legs (user 2026-12-10). Small plans (1515L, 1519L) draw no step strip: keep a lower leg anyway.
+      if (up.length) { const sc = W / e.w; upperLegW = clamp(up[0] * sc, 0.40, 0.70); lowerLegW = lo.length ? clamp(lo[0] * sc, 0.22, 0.45) : clamp(W * 0.185, 0.22, 0.36); }
+    }
+  }
   // Heater footprint (local x = width, local z = depth); wall heaters hang on the heater-side wall, facing the room
   const hShape = selectedHeater.shape;
   const wallHeater = hShape.startsWith('wall_') || hShape === 'fire_wall';
@@ -546,7 +558,7 @@ function buildSauna() {
   const tnbFoot = 0.333, tnbCorner = TOWERNB_CORNER_FP + 0.125 - 0.05;   // Tower Round NB: 333 mm over the feet, safety distance A = 100 mm assumed as for SAWO30 Round NB (TODO ask the user); Tower Corner NB: 300 mm in the corner + A = 125 (sawo.com)
   const phxFoot = 0.36;   // Phoenix NS: 359 mm over the cage rings; safety distance A not given in the user's drawing, 100 mm assumed as for Tower Round NB (TODO ask the user)
   const fpL = ({ tower_phoenix_round: [phxFoot + 0.10, phxFoot + 0.16], tower_nb_round: [tnbFoot + 0.10, tnbFoot + 0.16], tower_nb_corner: [tnbCorner, tnbCorner], tower_cubos_nb: [0.29 + 2 * (cubA - 0.05), 0.29 + 2 * (cubA - 0.02)], tower_round: [s30W, s30W], tower_round_nb: [nbD + 0.10, nbD + 0.16], tower_corner_nb: [SAWO30_CORNER_R, SAWO30_CORNER_R], tower_corner_aries: [ARIES_CORNER_FP, ARIES_CORNER_FP], tower_aries: [0.31, 0.31], fire_round: [0.35, 0.35], tower_cubos: [0.37, 0.37],
-                 floor_box: [0.40, 0.36], floor_nordex: [0.40, 0.45], wall_tower_nb: [0.39, 0.24], wall_hidden: [HELIUS_MINI.W, HELIUS_MINI.D], wall_sawo30_nb: [nbD + 0.02, nbD / 2 + 0.03], wall_mini: [0.28, 0.18] })[hShape] || [0.40, 0.25];
+                 floor_box: [0.40, 0.36], floor_nordex: [0.40, 0.45], wall_tower_nb: [0.39, 0.24], wall_hidden: state.heaterId === 'helius_ns' ? [HELIUS_NS.W, HELIUS_NS.D] : [HELIUS_MINI.W, HELIUS_MINI.D], wall_sawo30_nb: [nbD + 0.02, nbD / 2 + 0.03], wall_mini: [0.28, 0.18] })[hShape] || [0.40, 0.25];
   // Nordex Floor: back against the heater-side wall, badge face toward the room, in every front style (user, 2026-12-08)
   const hSideways = wallHeater || hShape === 'floor_nordex' || hShape === 'tower_cubos_nb' || ['tower_phoenix_round', 'tower_nb_round', 'tower_round_nb', 'tower_round'].includes(hShape);   // controls / badge toward the room, not toward the door (user 2026-12-10: Phoenix, Tower Round NB, SAWO30 Round (NB) turn like the Cubos NB)
   const hBaseX = hSideways && !heaterBack ? fpL[1] : fpL[0], hBaseZ = hSideways && !heaterBack ? fpL[0] : fpL[1];
@@ -565,23 +577,33 @@ function buildSauna() {
   // 2026-12-08). Where the usual depths would run into the heater, make the benches shallower (heater 2 cm off the front,
   // 3 cm off the bench). Two benches stay two benches: at the 100 cm minimum depth they are about 27 + 11 cm visible.
   const cornerBack = hShape === 'tower_corner_nb' || hShape === 'tower_nb_corner' || ariesCorner;
-  const cornerGap = hShape === 'tower_nb_corner' ? 0.014 : ariesCorner ? 0 : 0.004;   // Aries module already has its 41 mm bracket gap;   // corner heater origin: Tower Corner NB sits on the cladding's inner face (measured by ray: 14 mm inside the room edge)               // SAWO30 Corner NB stands in the back corner, so it takes no room in front of the benches
-  const benchRoom = D - (cornerBack ? 0 : hAlongZ) - 0.05;
-  const frontFit = !cornerBack && !heaterBack && !hiddenHeater && upperD + lowerVis > D - hAlongZ - 0.10 && benchRoom >= 0.37;
+  const cornerGap = hShape === 'tower_nb_corner' ? 0.014 : ariesCorner ? 0.0045 + 0.02 : 0.004;   /* Aries: its rearmost parts were 4.5 mm into both walls; now 20 mm air to each wall (user 2026-12-10: "add allowance like the wall NB heaters") */   // Aries module already has its 41 mm bracket gap;   // corner heater origin: Tower Corner NB sits on the cladding's inner face (measured by ray: 14 mm inside the room edge)               // SAWO30 Corner NB stands in the back corner, so it takes no room in front of the benches
+  const benchRoom = D - (cornerBack ? 0 : hAlongZ) - 0.12;   // heater 2 cm off the front wall, 10 cm off the benches (user 2026-12-10)
+  const frontFit = !cornerBack && !heaterBack && !hiddenHeater && upperD + lowerVis > D - hAlongZ - 0.12 && benchRoom >= 0.37;
   if (frontFit) {
     if (lowerVis) lowerVis = Math.min(lowerVis, benchRoom >= 0.70 ? Math.max(0.20, benchRoom - 0.50) : benchRoom >= 0.53 ? 0.16 : benchRoom * 0.30);
     upperD = Math.min(upperD, benchRoom - lowerVis);
   }
   const upperFrontZ = -halfD + upperD;
   const lowerFrontZ = upperFrontZ + lowerVis;
-  const heaterX0 = heaterBack || hiddenHeater ? 0 : hSign * (halfW - (hShape === 'wall_tower_nb' || hShape === 'wall_sawo30_nb' ? 0.0145 : wallHeater ? 0.035 : cornerBack ? cornerGap : ariesWall ? 0.014 : 0.05) - hAlongX / 2);   // Tower Wall: flat back on the wall
-  let heaterZ0 = layout === 'lshape' && !legWithHeater ? lowerFrontZ + 0.05 + hAlongZ / 2 : halfD - 0.06 - hAlongZ / 2;
+  // L-type with the heater on the leg's side (plans 1519L ...): the heater stands beside the leg (inside it), the leg keeps its full length
+  const heaterInsideLeg = layout === 'lshape' && legWithHeater && !wallHeater && !heaterBack && !cornerBack && !hiddenHeater;
+  // Wall-fixed NB heaters keep 20 mm of air behind their rearmost part (user 2026-12-10: "put allowance or space when they are on the wall").
+  // Gap from the wall surface (halfW - 0.0145) to the module's back face = parts behind the back plate (measured: Tower Wall NB brackets 5.6 mm,
+  // SAWO30 Wall NB 9.8 mm) + 20 mm air.
+  const wallNBGap = ({ wall_tower_nb: 0.0056 + 0.02, wall_sawo30_nb: 0.0098 + 0.02 })[hShape] || 0;
+  const heaterX0 = heaterBack || hiddenHeater ? 0 : heaterInsideLeg ? hSign * (halfW - upperLegW - lowerLegW - 0.05 - hAlongX / 2) : hSign * (halfW - (hShape === 'wall_tower_nb' || hShape === 'wall_sawo30_nb' ? 0.0145 + wallNBGap : wallHeater ? 0.035 : cornerBack ? cornerGap : ariesWall ? 0.014 : 0.05) - hAlongX / 2);   // Tower Wall: flat back on the wall
+  let heaterZ0 = layout === 'lshape' && !legWithHeater ? lowerFrontZ + 0.12 + hAlongZ / 2 : halfD - 0.06 - hAlongZ / 2;
+  { // L-type / Middle-L: the heater stands where the SAWO plan has it (front corner between the door and the wall, not against the bench)
+    const pl = (layout === 'lshape' || layout === 'llower') && typeof rlPickForState === 'function' ? rlPickForState() : null;
+    if (pl && pl.layout.h && pl.layout.d) heaterZ0 = Math.max(lowerFrontZ + 0.12 + hAlongZ / 2, Math.min(halfD - 0.06 - hAlongZ / 2, ((pl.layout.h.z[0] + pl.layout.h.z[1]) / 2 / pl.layout.d - 0.5) * 2 * halfD));
+  }
   heaterZ0 = frontFit ? halfD - 0.02 - hAlongZ / 2 : Math.min(heaterZ0, halfD - 0.05 - hAlongZ / 2);
   // floor heaters stand further from the front wall where there is room, so the floor opening shows in front of them too
-  if (hiddenHeater) heaterZ0 = -halfD + 0.02 + HELIUS_MINI.D / 2;   // Helius Mini NS behind the back panel, 20 mm off the wall (drawing)
-  else if (heaterBack) heaterZ0 = -halfD + 0.0145 + hAlongZ / 2;          // flat on the back wall
+  if (hiddenHeater) heaterZ0 = -halfD + 0.02 + (state.heaterId === 'helius_ns' ? HELIUS_NS : HELIUS_MINI).D / 2;   // Helius Mini NS behind the back panel, 20 mm off the wall (drawing)
+  else if (heaterBack) heaterZ0 = -halfD + 0.0145 + wallNBGap + hAlongZ / 2;   // on the back wall (NB wall heaters: 20 mm air behind them)
   else if (cornerBack) heaterZ0 = -halfD + cornerGap + hAlongZ / 2;      // SAWO30 Corner NB: in the back corner of the heater side
-  else if (!wallHeater && !frontFit) heaterZ0 = Math.min(heaterZ0, Math.max(halfD - 0.13 - hAlongZ / 2, lowerFrontZ + 0.05 + hAlongZ / 2));
+  else if (!wallHeater && !frontFit) heaterZ0 = Math.min(heaterZ0, Math.max(halfD - 0.13 - hAlongZ / 2, lowerFrontZ + 0.12 + hAlongZ / 2));
   // Move Heater (js/modules/heater-move.js): the user may have dragged the heater. It stays on the floor in front of the benches,
   // clear of the other side's bench leg; wall heaters only slide along their wall. The saved spot is used only while the set-up it
   // was made in (heater, side, layout, door, size) is unchanged, otherwise the heater goes back to its default spot.
@@ -593,14 +615,22 @@ function buildSauna() {
   });
   if (wallHeater || cornerBack || heaterBack) { hxLo = hxHi = heaterX0; }      // corner heaters cannot be moved
   hxLo = Math.min(hxLo, heaterX0); hxHi = Math.max(hxHi, heaterX0);
-  const hzHi = cornerBack || heaterBack ? heaterZ0 : Math.max(heaterZ0, halfD - 0.03 - hAlongZ / 2), hzLo = cornerBack || heaterBack ? heaterZ0 : Math.min(lowerFrontZ + 0.04 + hAlongZ / 2, heaterZ0);
+  const hzHi = cornerBack || heaterBack ? heaterZ0 : Math.max(heaterZ0, halfD - 0.03 - hAlongZ / 2), hzLo = cornerBack || heaterBack ? heaterZ0 : Math.min(lowerFrontZ + 0.10 + hAlongZ / 2, heaterZ0);
+  // Door position for the layout rules (heater zones, bench legs). Same numbers as the front built in section C, but also available in the
+  // Floor Plan view and the cutaway, where the front is not built (accFront is null): there the L legs used to be cut 62 cm short (user 2026-12-10).
+  const doorGeo = accFront || (() => {
+    if (state.frontStyle === 'compact') return null;
+    const ds = state.doorPos === 'left' ? -1 : 1;
+    if (state.frontStyle === 'glasswall') { const post = 0.09, dW = Math.min(0.66, OW - 2 * post - 0.1); return { doorW: dW, doorCx: state.doorPos === 'center' ? 0 : ds * (OW / 2 - post - dW / 2) }; }
+    return { doorW: 0.66, doorCx: state.doorPos === 'center' ? 0 : ds * (OW / 2 - 0.66 / 2) };
+  })();
   // Move Heater (user 2026-12-10): only left / right along the floor in front of the benches, never in front of the door, and only
   // for the straight plans (L-type, Middle-L, side-bench and compact plans leave no free spot: the option is hidden there).
   // hZones = the x ranges (heater centre) left and right of the door; the heater may stand in either one.
   let hZones = [];
   if (RL_FAMILY[layout] === 'straight' && !wallHeater && !cornerBack && !heaterBack && !hiddenHeater) {
     const lo = -halfW + 0.05 + hAlongX / 2, hi = halfW - 0.05 - hAlongX / 2;
-    hZones = accFront ? [[lo, accFront.doorCx - accFront.doorW / 2 - hAlongX / 2], [accFront.doorCx + accFront.doorW / 2 + hAlongX / 2, hi]] : [[lo, hi]];
+    hZones = doorGeo ? [[lo, doorGeo.doorCx - doorGeo.doorW / 2 - hAlongX / 2], [doorGeo.doorCx + doorGeo.doorW / 2 + hAlongX / 2, hi]] : [[lo, hi]];
     hZones = hZones.filter(z => z[1] >= z[0]);
     if (!hZones.some(z => heaterX0 >= z[0] - 1e-6 && heaterX0 <= z[1] + 1e-6)) hZones.push([heaterX0, heaterX0]);   // the plan's own spot always stays valid
   }
@@ -615,9 +645,15 @@ function buildSauna() {
   const heaterRotY = (hiddenHeater ? 0 : heaterBack ? (wallHeater && hShape !== 'wall_tower_nb' && hShape !== 'wall_sawo30_nb' ? Math.PI : 0)    // face the room (+Z)
     : hShape === 'wall_tower_nb' || hShape === 'wall_sawo30_nb' ? -hSign * Math.PI / 2 : wallHeater ? hSign * Math.PI / 2 : hSideways ? -hSign * Math.PI / 2 : 0) + hRy;
   const hz0 = cornerBack || hiddenHeater ? frontWallZ : heaterZ - hAlongZ / 2 - (frontFit ? 0.02 : 0.04);   // heater zone incl. air gap (corner heater: nothing in front of the benches)
-  const hxIn = heaterX - hSign * hAlongX / 2;               // heater edge facing the room centre
+  // Aries Corner NB footprint (355 mm) has no safety margin in it, the Tower Corner NB's (375 mm) has: add the 20 mm so the benches
+  // are cut around the Aries exactly as around the Tower (user 2026-12-10: the lower bench ran in front of the Aries).
+  const cornerClr = ariesCorner ? 0.02 : 0;
+  const hxIn = heaterX - hSign * (hAlongX / 2 + cornerClr);   // heater edge facing the room centre
   // Cut a back-wall bench short where it would run into the heater (as in the SAWO photos: bench stops beside the heater)
-  const trimX = (x0, x1, z0, z1) => (cornerBack ? z0 >= backZ + hAlongZ + 0.05 : z1 <= hz0) ? [x0, x1]
+  // A corner heater (Tower / SAWO30 / Aries Corner NB) stands in the back corner of its side: EVERY back bench (upper, lower) and its slatted
+  // front stops beside it, so no bench or railing runs past the heater (user 2026-12-10, all layouts and room sizes). Other heaters keep
+  // the old rule: only a bench that reaches the heater zone is cut.
+  const trimX = (x0, x1, z0, z1) => (!cornerBack && z1 <= hz0) ? [x0, x1]
     : (hSign > 0 ? [x0, Math.min(x1, hxIn - 0.05)] : [Math.max(x0, hxIn + 0.05), x1]);
 
   const screenBottomY = lowerBenchY + 0.004;
@@ -636,16 +672,36 @@ function buildSauna() {
 
   const sides = layout === 'ushape' ? [-1, 1] : layout === 'lshape' ? [legSign] : [];            // side walls with bench legs
   // A bench leg that reaches into the door opening stops 62 cm short of the front wall, also with a centre door (user, 2026-12-09)
-  const doorSpan = accFront ? [accFront.doorCx - accFront.doorW / 2 - 0.06, accFront.doorCx + accFront.doorW / 2 + 0.06] : [-0.40, 0.40];
+  const doorSpan = doorGeo ? [doorGeo.doorCx - doorGeo.doorW / 2 - 0.06, doorGeo.doorCx + doorGeo.doorW / 2 + 0.06] : [-0.40, 0.40];
   const legInDoor = (sg, w) => { const a = sg * (halfW - w), b = sg * halfW; return Math.min(a, b) < doorSpan[1] && Math.max(a, b) > doorSpan[0]; };
+  // L-type legs run to the front wall unless they would reach into the door opening (user 2026-12-10: the leg was cut 62 cm short in
+  // centre / far-side door rooms although it does not touch the door). Where the full leg would overlap the door, the lower leg is made
+  // narrower so it stays beside the door (or dropped when under 12 cm); only a leg whose own upper part is in the doorway is cut short.
+  if (sides.length && doorGeo) {
+    const room = sides.map(sg => sg < 0 ? halfW + (doorGeo.doorCx - doorGeo.doorW / 2 - 0.06) : halfW - (doorGeo.doorCx + doorGeo.doorW / 2 + 0.06));   // wall to door edge (+6 cm, same as doorSpan)
+    const maxW = Math.min(...room);
+    if (layout === 'llower') { if (lowerLegW > maxW && maxW >= 0.30) lowerLegW = maxW; }
+    else if (upperLegW + lowerLegW > maxW && maxW >= 0.44) {      // keep BOTH levels, narrower (user 2026-12-10: the step was dropped in small rooms,
+      // leaving a lone raised leg): the upper leg gives way first (down to 40 cm, then 30 cm), the step keeps at least 14 cm
+      lowerLegW = Math.max(0.14, Math.min(lowerLegW, maxW - 0.40));
+      upperLegW = Math.max(0.30, Math.min(upperLegW, maxW - lowerLegW));
+    }
+  }
+  // Side benches (2022MD plan): 54 cm wide, but where the door is in the middle of a narrow room the bench is made narrower so it stays
+  // beside the door and runs the full depth, instead of being cut 62 cm short (user 2026-12-10). Under 30 cm it is cut short as before.
+  const sideW = sg => {
+    if (!doorGeo) return SIDE_BENCH_W;
+    const room = sg < 0 ? halfW + (doorGeo.doorCx - doorGeo.doorW / 2 - 0.06) : halfW - (doorGeo.doorCx + doorGeo.doorW / 2 + 0.06);
+    return SIDE_BENCH_W > room && room >= 0.30 ? room : SIDE_BENCH_W;
+  };
   const legW = layout === 'llower' ? lowerLegW : upperLegW + lowerLegW;
-  const legEnd = sg => Math.min(sg === hSign ? Math.min(frontWallZ, hz0 - 0.02) : frontWallZ, (sg === doorSign || legInDoor(sg, legW)) ? halfD - 0.62 : frontWallZ);   // 62 cm free at the door
+  const legEnd = sg => Math.min(sg === hSign && !heaterInsideLeg ? Math.min(frontWallZ, hz0 - 0.02) : frontWallZ, (sg === doorSign || legInDoor(sg, legW)) ? halfD - 0.62 : frontWallZ);   // 62 cm free at the door
   backCorners = sides.filter(sg => legEnd(sg) - upperFrontZ > 0.1);
 
   // ---- Upper bench on the back wall (always) ----
   let ux0, ux1;
   if (layout === 'compact') { ux0 = -inX; ux1 = inX; }
-  else if (layout === 'sides') { ux0 = -inX; ux1 = -inX + SIDE_BENCH_W; }       // no bench on the back wall: the heater hangs there (accessories use the left bench's back end)
+  else if (layout === 'sides') { ux0 = -inX; ux1 = -inX + sideW(-1); }       // no bench on the back wall: the heater hangs there (accessories use the left bench's back end)
   else { [ux0, ux1] = trimX(-inX, inX, backZ, upperFrontZ); zBench(ux0, ux1, backZ, upperFrontZ, upperBenchY, true, true); }
   let lowerSpan = null;                         // [x0, x1] of the lower back bench (for accessories)
 
@@ -674,11 +730,12 @@ function buildSauna() {
   } else if (layout === 'sides') {
     // 2022MD plan (user, 2026-12-09): two upper benches along the side walls, full depth, slatted skirt + backrest on the wall;
     // one lower bench in the middle between the heater and an open strip at the door (45.6 cm in the plan)
-    const inner = halfW - SIDE_BENCH_W;
+    const inner = halfW - Math.min(sideW(-1), sideW(1));
     [-1, 1].forEach(sg => {
-      const zEnd = (sg === doorSign || legInDoor(sg, SIDE_BENCH_W)) ? halfD - 0.62 : frontWallZ;   // never into the doorway
-      sideBench(sg, 0.004, SIDE_BENCH_W, backZ, zEnd, upperBenchY, true, true);
-      buildSawoHorizontalApronZ(backZ, zEnd - 0.01, sg * (inner + 0.034), screenBottomY, screenTopY, sg);
+      const w = sideW(sg), inn = halfW - w;
+      const zEnd = (sg === doorSign || legInDoor(sg, w)) ? halfD - 0.62 : frontWallZ;   // never into the doorway
+      sideBench(sg, 0.004, w, backZ, zEnd, upperBenchY, true, true);
+      buildSawoHorizontalApronZ(backZ, zEnd - 0.01, sg * (inn + 0.034), screenBottomY, screenTopY, sg);
     });
     const cz0 = backZ + hBaseZ + 0.08, cz1 = frontWallZ - 0.456;
     if (cz1 - cz0 > 0.25) {
@@ -691,7 +748,7 @@ function buildSauna() {
     sides.forEach(sg => {
       const inner = halfW - upperLegW;                         // distance from centre to the upper leg's front edge
       sideBench(sg, 0.004, upperLegW, upperFrontZ, legEnd(sg), upperBenchY, true, true);
-      sideBench(sg, upperLegW - tuck, upperLegW + lowerLegW, lowerFrontZ, legEnd(sg), lowerBenchY, false, false);
+      if (lowerLegW > 0.01) sideBench(sg, upperLegW - tuck, upperLegW + lowerLegW, lowerFrontZ, legEnd(sg), lowerBenchY, false, false);
       buildSawoHorizontalApronZ(upperFrontZ - 0.04, legEnd(sg) - 0.01, sg * (inner + 0.034), screenBottomY, screenTopY, sg);
       if (sg < 0) lx0 = -inner - tuck; else lx1 = inner + tuck;
     });
@@ -905,7 +962,12 @@ function buildSauna() {
     heaterGroup.add(buildCubosNBHeater('rounded'));   // js/modules/heater-cubos-nb.js; rounded pebbles, as in the approved render
   } else if (shape === 'wall_hidden') {
     // SAWO Helius Mini NS (HES-MN) behind the back panel of the compact rooms; its hood top ends level with the panel top (js/modules/heater-helius-mini-ns.js)
-    heaterGroup.add(buildHeliusMiniNSHeater(stoneStyle, false, true));   // no stones: they are behind the panel and cannot be seen
+    if (state.heaterId === 'helius_ns') {
+      // SAWO Helius NS (js/modules/heater-helius-ns.js, re-rendered 2026-12-10 from the photo + drawings): also behind the back panel, so no stones / cup
+      heaterGroup.add(buildHeliusNSHeater(stoneStyle, false, true));
+    } else {
+      heaterGroup.add(buildHeliusMiniNSHeater(stoneStyle, false, true));   // no stones: they are behind the panel and cannot be seen
+    }
   } else if (shape === 'wall_sawo30_nb') {
     // js/modules/heater-sawo30-wall-nb.js: its origin is the middle of the back plate on the wall, +Z out into the room
     const wallNB = buildSawo30WallNBHeater(stoneStyle, eng.activeHeaterKw, state.heaterFinish);
@@ -1006,11 +1068,18 @@ function buildSauna() {
     if (!low.isEmpty()) {
       const { min, max } = low, mx = (min.x + max.x) / 2, mz = (min.z + max.z) / 2;
       const r = Math.max(max.x - min.x, max.z - min.z) / 2 + holeGap;
-      const local = hRound
+      // Wall-fixed towers (Tower Wall NB, SAWO30 Wall NB) are half-moons: flat back on the wall, round front. Their opening is a half-moon too
+      // (user 2026-12-10): half circle round the tower, then straight sides run on to the wall (the points behind it are clamped to the wall below).
+      const halfMoon = standsOnFloor, hw = (max.x - min.x) / 2, hcz = Math.max(min.z, max.z - hw), hr = hw + holeGap;
+      const local = halfMoon
+        ? [...Array.from({ length: 49 }, (_, i) => { const a = (i / 48 - 0.5) * Math.PI; return [mx + hr * Math.sin(a), hcz + hr * Math.cos(a)]; }),
+           [mx + hr, min.z - 0.25], [mx - hr, min.z - 0.25]]
+        : hRound
         ? Array.from({ length: 96 }, (_, i) => [mx + r * Math.cos(i / 96 * Math.PI * 2), mz + r * Math.sin(i / 96 * Math.PI * 2)])
         : [[min.x - holeGap, min.z - holeGap], [max.x + holeGap, min.z - holeGap], [max.x + holeGap, max.z + holeGap], [min.x - holeGap, max.z + holeGap]];
       const hc = Math.cos(heaterRotY), hs = Math.sin(heaterRotY);
       hole = local.map(([x, z]) => [heaterX + hc * x + hs * z, heaterZ - hs * x + hc * z]);
+      if (halfMoon) hole = hole.map(([x, z]) => [clamp(x, -floorX, floorX), clamp(z, -floorZ, floorZ)]);   // flat edge on the wall, never into it
       if (cornerBack) {          // quarter-circle opening in the corner (not a square sticking into the walls)
         const ax = heaterX + hSign * hBaseX / 2, az = heaterZ - hBaseZ / 2, rr = (hShape === 'tower_nb_corner' ? TOWERNB_CORNER_R : ariesCorner ? ARIES_CORNER_FP : SAWO30_CORNER_R) + holeGap;
         hole = [[ax, az], ...Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI / 2; return [ax - hSign * rr * Math.cos(a), az + rr * Math.sin(a)]; })]
