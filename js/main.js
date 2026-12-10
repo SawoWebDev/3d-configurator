@@ -57,19 +57,15 @@ function stepCameraMove() {
   }
 }
 
-// Intro hint (once, right after the loading fade; user 2026-12-10). One hand shows what the viewer can do, everything eased and smooth:
-//  1) tap Cutaway (roof + front off), the view tilts up over the room and comes back down;  2) tap Cutaway again (roof back);
-//  3) the room turns to the side angle, the hand taps Dimensions (they grow in and STAY on), the room turns back to the front;
-//  4) the hand taps the door: it opens.
-// It stops at once when the user touches the view / any control or picks a camera preset (undoing its own Cutaway tap, the
-// rest stays as it is), and is skipped with "reduce motion". Timings below are seconds.
-const INTRO_T = { gap: 0.2, swipe: 0.65, glide: 0.32, press: 0.1, cutWait: 0.35, lead: 0.22, tilt: 0.55, tiltHold: 0.18,
-                  rot: 0.7, rotHold: 0.2, dimsWait: 0.45, doorWait: 0.75, out: 0.25 };   // quicker again (user 2026-12-10: "kinda slow"; swipes, tilts and turns quicker still), ~8 s total
-const INTRO_TILT = 0.5;     // radians the camera rises over the room (about 29 degrees)
-const INTRO_SIDE = -0.67;   // radians the room is turned for the side angle (the old left 3/4 view)
-const INTRO_DRAG = 70;      // px of hand travel while dragging
+// Intro hint (two steps, once, right after the loading fade; the first intro, brought back on request 2026-12-10):
+// 1) the view swings gently left and right while a hand icon "drags" in step with it; 2) the hand glides to the Cutaway
+// button, taps it (roof and front wall disappear), waits, taps again (they come back) and fades out.
+// It stops at once when the user touches the view / any control or picks a camera preset (undoing its own Cutaway tap),
+// and is skipped with "reduce motion".
+const INTRO_SWAY = { amp: 0.2, dur: 2.0, gap: 0.2, hand: 70 };   // amp = radians (before the ease), dur = s, gap = pause after the fade, hand = px of travel
+const INTRO_TAP = { glide: 0.6, press: 0.14, hold: 0.8, out: 0.25 };   // seconds: glide to the button, press, wait with the roof off, fade out
 const HAND_TIP = { x: 31, y: 8 };                                    // fingertip inside the 64 px hand icon
-let introSwayClock = 0, introSwayLast = null, introSwayHand = null, introCutTapped = false, introSegs = null, introFired = 0, introCam = null;
+let introSwayPrev = 0, introSwayClock = 0, introSwayLast = null, introSwayHand = null, introCutTapped = false, introCutDone = false;
 let introSwayDone = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function introBox(id) {
   const b = document.getElementById(id), v = document.getElementById('viewport-container');
@@ -106,84 +102,49 @@ function placeIntroHand(x, y, rot, press, opacity) {
 const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 // ease in and out: the hand starts and stops gently (the plain ease-out jumped to full speed at the start)
 const easeIO = x => { x = Math.min(1, Math.max(0, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
-// Camera on a sphere round the orbit target: theta = turn about the room (0 = looking at the front), phi = angle from straight up
-function introSetCam(theta, phi) {
-  const off = new THREE.Vector3().setFromSpherical(new THREE.Spherical(introCam.r, phi, theta));
-  camera.position.copy(controls.target).add(off);
-}
-// Where the glass door is on screen (the hand taps it); falls back to the middle of the view while the front is not built
-function introDoorPoint(w, h) {
-  if (!doorLeaf) return { x: w / 2, y: h * 0.55 };
-  const c = new THREE.Box3().setFromObject(doorLeaf).getCenter(new THREE.Vector3()).project(camera);
-  return { x: (c.x * 0.5 + 0.5) * w, y: (-c.y * 0.5 + 0.5) * h };
-}
-// The timeline: a list of segments, each with a hand path (from -> to), an optional camera move (cam(e), e = eased 0..1), a press
-// (finger pushes down) and a function that runs once when it ends (the tap itself fires when the press is done)
-function buildIntroSegs(ctx) {
-  const T = INTRO_T, segs = []; let t = 0;
-  const add = (dur, from, to, o = {}) => { segs.push(Object.assign({ t0: t, t1: t + dur, from, to }, o)); t += dur; };
-  const rest = () => ({ x: ctx.sx, y: ctx.sy });
-  const L = dx => () => ({ x: ctx.sx + dx, y: ctx.sy });          // a point left / right of rest
-  const V = dy => () => ({ x: ctx.sx, y: ctx.sy + dy });          // a point above / below rest
-  const cb = () => ctx.pos('chk-cutaway'), db = () => ctx.pos('chk-dims'), door = () => introDoorPoint(ctx.w, ctx.h);
-  const th0 = introCam.th, ph0 = introCam.phi;
-  // 1) Cutaway on (the hand fades in on the button; the room opens facing the front), then tilt up over the room and back down
-  add(T.glide, rest, cb, { fadeIn: true }); add(T.press, cb, cb, { press: true, end: () => { const b = document.getElementById('chk-cutaway'); if (b && !b.checked) { introCutTapped = true; b.click(); } } });
-  add(T.cutWait, cb, cb);
-  add(T.lead, cb, V(-INTRO_DRAG * 0.6));
-  add(T.tilt, V(-INTRO_DRAG * 0.6), V(INTRO_DRAG * 0.6), { cam: e => introSetCam(th0, ph0 - INTRO_TILT * e) });
-  add(T.tiltHold, V(INTRO_DRAG * 0.6), V(INTRO_DRAG * 0.6));
-  add(T.tilt, V(INTRO_DRAG * 0.6), V(-INTRO_DRAG * 0.6), { cam: e => introSetCam(th0, ph0 - INTRO_TILT * (1 - e)) });
-  // 2) Cutaway off (roof back), still facing the front
-  add(T.glide, V(-INTRO_DRAG * 0.6), cb); add(T.press, cb, cb, { press: true, end: () => { const b = document.getElementById('chk-cutaway'); if (b && b.checked) b.click(); introCutTapped = false; } });
-  add(T.cutWait, cb, cb);
-  // 3) turn to the side angle (view 3), where Dimensions get tapped (the lines grow in and stay on), then back to the front
-  add(T.lead, cb, L(-INTRO_DRAG));
-  add(T.rot, L(-INTRO_DRAG), L(INTRO_DRAG), { cam: e => introSetCam(th0 + INTRO_SIDE * e, ph0) });
-  add(T.rotHold, L(INTRO_DRAG), L(INTRO_DRAG));
-  add(T.glide, L(INTRO_DRAG), db); add(T.press, db, db, { press: true, end: () => { const b = document.getElementById('chk-dims'); if (b && !b.checked) b.click(); } });
-  add(T.dimsWait, db, db);
-  add(T.lead, db, L(INTRO_DRAG));
-  add(T.rot, L(INTRO_DRAG), L(-INTRO_DRAG), { cam: e => introSetCam(th0 + INTRO_SIDE * (1 - e), ph0) });
-  // 4) tap the door: it swings open
-  add(T.glide, L(-INTRO_DRAG), door); add(T.press, door, door, { press: true, end: () => { state.doorOpen = true; } });
-  add(T.doorWait, door, door);
-  add(T.out, door, door, { fadeOut: true });
-  return segs;
-}
 function stepIntroSway() {
   if (introSwayDone || !window.introGo) return;
   if (targetCamPos) { endIntro(); return; }
   const now = performance.now() / 1000;
   if (introSwayLast !== null) introSwayClock += Math.min(now - introSwayLast, 0.05);   // capped, like the dimension clock
   introSwayLast = now;
-  const u = introSwayClock - INTRO_T.gap;
-  if (u < 0) return;
-  const cb = introBox('chk-cutaway'), db = introBox('chk-dims');
-  if (!cb || !db || !cb.box.parentElement.offsetParent) { endIntro(); return; }   // toolbar not visible: nothing to point at
+  const t = introSwayClock - INTRO_SWAY.gap;
+  if (t < 0) return;
+  const cb = introBox('chk-cutaway');
+  if (!cb || !cb.box.parentElement.offsetParent) { endIntro(); return; }   // toolbar not visible: nothing to point at
   if (!introSwayHand) introSwayHand = makeIntroHand();
-  const ctx = { w: cb.w, h: cb.h, sx: cb.w / 2, sy: cb.h * 0.6, pos: id => { const b = introBox(id); return b ? { x: b.x, y: b.y } : { x: cb.w / 2, y: cb.h * 0.6 }; } };
-  if (!introSegs) {
-    const off = camera.position.clone().sub(controls.target), sph = new THREE.Spherical().setFromVector3(off);
-    introCam = { r: sph.radius, phi: sph.phi, th: sph.theta };
-    introSegs = buildIntroSegs(ctx);
-    introFired = 0;
+  const sx = cb.w / 2, sy = cb.h * 0.6;                       // where the hand rests during the sway
+
+  if (t < INTRO_SWAY.dur) {                                    // ---- step 1: sway
+    const q = t / INTRO_SWAY.dur;
+    const ang = INTRO_SWAY.amp * Math.sin(q * Math.PI * 2) * Math.sin(q * Math.PI);   // right, then left, eased in and out
+    const off = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang - introSwayPrev);
+    camera.position.copy(controls.target).add(off);
+    introSwayPrev = ang;
+    // the hand drags the other way to the camera, so the room seems to follow the finger
+    const x = -ang / (INTRO_SWAY.amp * 0.77) * INTRO_SWAY.hand;
+    placeIntroHand(sx + x, sy, x * 0.12, 0, Math.min(1, q / 0.12));
+    return;
   }
-  // segments that have ended: land their camera move exactly, then run their action once
-  while (introFired < introSegs.length && introSegs[introFired].t1 <= u) {
-    const g = introSegs[introFired++];
-    if (g.start && !g.started) { g.started = true; g.start(); }
-    if (g.cam) g.cam(1);
-    if (g.end) g.end();
+  if (introSwayPrev !== 0) {                                   // settle the camera exactly where it started
+    const off = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), -introSwayPrev);
+    camera.position.copy(controls.target).add(off);
+    introSwayPrev = 0;
   }
-  if (introFired >= introSegs.length) { endIntro(); return; }
-  const g = introSegs[introFired], q = (u - g.t0) / (g.t1 - g.t0), e = easeIO(q);
-  if (g.start && !g.started) { g.started = true; g.start(); }
-  if (g.cam) g.cam(e);
-  const a = g.from(), b = g.to();
-  const x = a.x + (b.x - a.x) * e, y = a.y + (b.y - a.y) * e;
-  const opacity = g.fadeIn ? Math.min(1, q / 0.2) : g.fadeOut ? 1 - ease(q) : 1;
-  placeIntroHand(x, y, g.cam && g.from === g.to ? 0 : (b.x - a.x) * 0.02 * Math.sin(q * Math.PI), g.press ? q : 0, opacity);
+  // ---- step 2: glide to Cutaway, tap (roof off), wait, tap again (roof back), fade out
+  const u = t - INTRO_SWAY.dur, G = INTRO_TAP.glide, P = INTRO_TAP.press, H = INTRO_TAP.hold, O = INTRO_TAP.out;
+  const T1 = G;                // press 1: Cutaway on
+  const T2 = T1 + P + H;       // press 2: Cutaway off
+  const END = T2 + P;
+  const e = easeIO(u / G);
+  const x = sx + (cb.x - sx) * e, y = sy + (cb.y - sy) * e;
+  const w1 = (u - T1) / P, w2 = (u - T2) / P;
+  const press = [w1, w2].find(w => w >= 0 && w <= 1) ?? 0;
+  // each tap fires when its press is done (finger still), so the room rebuild does not stutter the hand
+  if (w1 >= 1 && !introCutDone) { introCutDone = true; if (!cb.box.checked) { introCutTapped = true; cb.box.click(); } }
+  if (w2 >= 1 && introCutTapped) { introCutTapped = false; if (cb.box.checked) cb.box.click(); }
+  placeIntroHand(x, y, 0, press, u > END ? Math.max(0, 1 - (u - END) / O) : 1);
+  if (u > END + O) endIntro();
 }
 
 function animate() {

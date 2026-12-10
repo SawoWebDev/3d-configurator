@@ -346,7 +346,17 @@ function buildSauna() {
   const WAVE_AMP = 0.055, WAVE_LEN = 1.7;
   const isWave = state.benchStyle === 'wave';
   const classicBench = !state.benchStyle || state.benchStyle === 'classic';
-  const waveOff = u => isWave ? WAVE_AMP * Math.sin(u * Math.PI * 2 / WAVE_LEN) : 0;
+  // The wave fades to flat over WAVE_FADE m next to a corner join (L / U layouts), so the back bench and the side leg meet on one straight line
+  const WAVE_FADE = 0.30;
+  let waveEnv = u => 1;
+  const fadeEnv = (a, b, fa, fb) => u => {
+    let e = 1;
+    if (fa) e = Math.min(e, (u - a) / WAVE_FADE);
+    if (fb) e = Math.min(e, (b - u) / WAVE_FADE);
+    e = Math.max(0, Math.min(1, e));
+    return e * e * (3 - 2 * e);
+  };
+  const waveOff = u => isWave ? WAVE_AMP * Math.sin(u * Math.PI * 2 / WAVE_LEN) * waveEnv(u) : 0;
   const bendX = isWave ? waveOff : null;                                       // boards along X bend in Z
   const bendZ = wallSign => isWave ? u => -wallSign * waveOff(u) : null;       // boards along Z bend in X
 
@@ -361,19 +371,24 @@ function buildSauna() {
     const n = Math.max(2, Math.floor((end - start) / 0.55) + 1);
     return Array.from({ length: n }, (_, i) => start + 0.05 + i * ((end - start - 0.10) / (n - 1)));
   };
-  function buildSawoHorizontalApronX(xStart, xEnd, zPos, bottomY, topY) {
+  function buildSawoHorizontalApronX(xStart, xEnd, zPos, bottomY, topY, joins = [false, false]) {
     const len = xEnd - xStart;
     if (len <= 0.12 || topY - bottomY <= 0.05) return;
-    battensAt(xStart, xEnd).forEach(bx => addBoard(saunaGroup, 0.03, topY - bottomY, 0.02, bx, (bottomY + topY) / 2, zPos - 0.019 + waveOff(bx), { radius: 0.003 }));
+    waveEnv = fadeEnv(xStart, xEnd, joins[0], joins[1]);
+    // wave bench: the screen's vertical battens poke out between the curved boards as stray posts, so none there
+    (isWave ? [] : battensAt(xStart, xEnd)).filter(bx => !(joins[0] && bx - xStart < 0.2) && !(joins[1] && xEnd - bx < 0.2)).forEach(bx => addBoard(saunaGroup, 0.03, topY - bottomY, 0.02, bx, (bottomY + topY) / 2, zPos - 0.019 + waveOff(bx), { radius: 0.003 }));
     screenRows(bottomY, topY).forEach(r => addBoard(saunaGroup, len, r.narrow ? r.h * 0.62 : r.h, r.narrow ? 0.026 : 0.02,
       (xStart + xEnd) / 2, r.y, zPos + (r.narrow ? 0.004 : 0), { bend: bendX }));
+    waveEnv = u => 1;
   }
   function buildSawoHorizontalApronZ(zStart, zEnd, xPos, bottomY, topY, wallSign = -1) {
     const len = zEnd - zStart;
     if (len <= 0.12 || topY - bottomY <= 0.05) return;
-    battensAt(zStart, zEnd).forEach(bz => addBoard(saunaGroup, 0.02, topY - bottomY, 0.03, xPos + wallSign * 0.019 - wallSign * waveOff(bz), (bottomY + topY) / 2, bz, { radius: 0.003 }));
+    waveEnv = fadeEnv(zStart, zEnd, true, false);
+    (isWave ? [] : battensAt(zStart, zEnd)).forEach(bz => addBoard(saunaGroup, 0.02, topY - bottomY, 0.03, xPos + wallSign * 0.019 - wallSign * waveOff(bz), (bottomY + topY) / 2, bz, { radius: 0.003 }));
     screenRows(bottomY, topY).forEach(r => addBoard(saunaGroup, r.narrow ? 0.026 : 0.02, r.narrow ? r.h * 0.62 : r.h, len,
       xPos - (r.narrow ? wallSign * 0.004 : 0), r.y, (zStart + zEnd) / 2, { bend: bendZ(wallSign) }));
+    waveEnv = u => 1;
   }
 
   // Chrome tube leg of the lower bench (SAWO render): from the sub-floor up into the frame, with a foot flange
@@ -428,9 +443,10 @@ function buildSauna() {
     return { w: step - gp, at: Array.from({ length: n }, (_, i) => start + (step - gp) / 2 + i * step) };
   }
 
-  function buildSawoBenchX(xStart, xEnd, zCenter, depth, yHeight, withBackrest = false, backWallZ = null, isUpper = true) {
+  function buildSawoBenchX(xStart, xEnd, zCenter, depth, yHeight, withBackrest = false, backWallZ = null, isUpper = true, joins = [false, false]) {
     const len = xEnd - xStart;
     if (len <= 0.1) return;
+    waveEnv = fadeEnv(xStart, xEnd, joins[0], joins[1]);
     const cx = (xStart + xEnd) / 2;
     const frontZ = zCenter + depth / 2 - apronT / 2;
     const rearZ = zCenter - depth / 2 + 0.021;
@@ -438,21 +454,25 @@ function buildSauna() {
 
     // 1. Rear wall ledger + cross-bearers (seen through the slat gaps)
     addBoard(saunaGroup, len, frameH, 0.034, cx, beamY - slatThick, rearZ);
-    battensAt(xStart + 0.01, xEnd - 0.01).forEach(bx =>
-      addBoard(saunaGroup, 0.034, frameH - 0.008, depth - 0.07, bx, yHeight - slatThick - (frameH - 0.008) / 2, zCenter));
+    // wave: a bearer stops behind the curved front board, or it pokes out through the trough as a stray post
+    battensAt(xStart + 0.01, xEnd - 0.01).forEach(bx => {
+      const b0 = zCenter - (depth - 0.07) / 2, b1 = Math.min(zCenter + (depth - 0.07) / 2, frontZ - apronT / 2 + waveOff(bx) - 0.004);
+      addBoard(saunaGroup, 0.034, frameH - 0.008, b1 - b0, bx, yHeight - slatThick - (frameH - 0.008) / 2, (b0 + b1) / 2);
+    });
 
     // 2. Front board and the two end boards, tops flush with the slats.
     //    Classic (SAWO reference, client 2026-12-10): the slats lie ON the front board and run out to the front edge (slat ends
     //    visible), no end boards; the board below keeps the same bottom line, so the slatted screen under it is unchanged.
     if (classicBench) addBoard(saunaGroup, len, apronH - slatThick, apronT, cx, yHeight - slatThick - (apronH - slatThick) / 2 - 0.001, frontZ, { radius: 0.006 });
     else addBoard(saunaGroup, len, apronH, apronT, cx, yHeight - apronH / 2, frontZ, { radius: 0.01, bend: bendX });
-    const endT = classicBench ? 0 : 0.034;
-    if (!classicBench) [xStart + endT / 2, xEnd - endT / 2].forEach(ex => addBoard(saunaGroup, endT, apronH, depth - apronT + waveOff(ex),
-      ex, yHeight - apronH / 2 - 0.0004, zCenter - apronT / 2 + waveOff(ex) / 2, { radius: 0.007 }));
+    // no end board where a side leg joins (it showed as a post on the front board)
+    const endTs = classicBench || joins[0] ? 0 : 0.034, endTe = classicBench || joins[1] ? 0 : 0.034;
+    if (endTs) { const ex = xStart + endTs / 2; addBoard(saunaGroup, endTs, apronH, depth - apronT + waveOff(ex), ex, yHeight - apronH / 2 - 0.0004, zCenter - apronT / 2 + waveOff(ex) / 2, { radius: 0.007 }); }
+    if (endTe) { const ex = xEnd - endTe / 2; addBoard(saunaGroup, endTe, apronH, depth - apronT + waveOff(ex), ex, yHeight - apronH / 2 - 0.0004, zCenter - apronT / 2 + waveOff(ex) / 2, { radius: 0.007 }); }
 
     // 3. Slats from the wall to the front board (classic: to the front edge, over the board)
     const z0 = rearZ - 0.017, z1 = classicBench ? frontZ + apronT / 2 : frontZ - apronT / 2 - 0.008;
-    const row = classicBench ? slatRow(xStart + 0.004, len - 0.008) : slatRow(xStart + endT + 0.008, len - 2 * (endT + 0.008));
+    const row = classicBench ? slatRow(xStart + 0.004, len - 0.008) : slatRow(xStart + endTs + 0.008, len - endTs - endTe - 0.016);
     row.at.forEach(sx => {
       const l = z1 + waveOff(sx) - z0;
       addBoard(saunaGroup, row.w, slatThick, l, sx, yHeight - slatThick / 2 - 0.0008, z0 + l / 2, { axis: 'z' });
@@ -469,12 +489,14 @@ function buildSauna() {
       if (right) mitres.push({ at: 'end', sg: 1 });
       addBackrest('x', left ? -halfW + BR_OFF : xStart + 0.02, right ? halfW - BR_OFF : xEnd - 0.02, yHeight, 0, mitres);
     }
+    waveEnv = u => 1;
   }
 
   function buildSawoBenchZ(zStart, zEnd, xCenter, depth, yHeight, withBackrest = false, backWallX = null, wallSign = -1, isUpper = true) {
     const len = zEnd - zStart;
     if (len <= 0.1) return;
     const cz = (zStart + zEnd) / 2;
+    waveEnv = fadeEnv(zStart, zEnd, true, false);
     const dir = -wallSign;                                   // direction of the room front edge (+1 = +x)
     const frontX = xCenter + dir * (depth / 2 - apronT / 2);
     const rearX = xCenter - dir * (depth / 2 - 0.021);
@@ -488,8 +510,11 @@ function buildSauna() {
     if (!classicBench) addBoard(saunaGroup, depth - apronT + waveOff(endZ) * dir * dir, apronH, endT,
       xCenter - dir * apronT / 2 + endOff / 2, yHeight - apronH / 2 - 0.0004, endZ, { radius: 0.007 });
 
-    battensAt(zStart + 0.01, zEnd - 0.01).forEach(bz =>
-      addBoard(saunaGroup, depth - 0.07, frameH - 0.008, 0.034, xCenter, yHeight - slatThick - (frameH - 0.008) / 2, bz));
+    // wave: a bearer stops behind the curved front board (see buildSawoBenchX)
+    battensAt(zStart + 0.01, zEnd - 0.01).forEach(bz => {
+      const b0 = -(depth - 0.07) / 2, b1 = Math.min((depth - 0.07) / 2, dir * (frontX - xCenter) - apronT / 2 + waveOff(bz) - 0.004);
+      addBoard(saunaGroup, b1 - b0, frameH - 0.008, 0.034, xCenter + dir * (b0 + b1) / 2, yHeight - slatThick - (frameH - 0.008) / 2, bz);
+    });
 
     // Slats from the side wall to the front board
     const x0 = rearX - dir * 0.017, x1 = classicBench ? frontX + dir * apronT / 2 : frontX - dir * (apronT / 2 + 0.008);
@@ -508,6 +533,7 @@ function buildSauna() {
       const corner = backCorners.includes(wallSign);
       addBackrest('z', corner ? -halfD + BR_OFF : zStart + 0.02, zEnd - 0.02, yHeight, wallSign, corner ? [{ at: 'start', sg: wallSign }] : []);
     }
+    waveEnv = u => 1;
   }
 
   // -----------------------------------------------------------------------
@@ -667,9 +693,9 @@ function buildSauna() {
   const screenBottomY = lowerBenchY - 0.006;
   const screenTopY = upperBenchY - apronH - 0.01;
   const benchRects = [];                        // every bench top (x/z range + height): accessories can stand on them (accessories-move.js)
-  const zBench = (x0, x1, z0, z1, y, backrest, isUpper) => {
+  const zBench = (x0, x1, z0, z1, y, backrest, isUpper, joins) => {
     benchRects.push({ x: [x0, x1], z: [z0, z1], y });
-    return buildSawoBenchX(x0, x1, (z0 + z1) / 2, z1 - z0, y, backrest, backrest ? -halfD : null, isUpper);
+    return buildSawoBenchX(x0, x1, (z0 + z1) / 2, z1 - z0, y, backrest, backrest ? -halfD : null, isUpper, joins);
   };
   // side-wall bench between wall-distance a and b (a < b, measured from the `sign` wall)
   const sideBench = (sign, a, b, z0, z1, y, backrest, isUpper) => {
@@ -677,6 +703,88 @@ function buildSauna() {
     benchRects.push({ x: [Math.min(sx0, sx1), Math.max(sx0, sx1)], z: [z0, z1], y });
     return buildSawoBenchZ(z0, z1, sign * (halfW - (a + b) / 2), b - a, y, backrest, backrest ? sign * halfW : null, sign, isUpper);
   };
+
+  // Wave bench fan corner (user 2026-12-10, SAWO wave renders; concept page: Temporary Files/wave-fan). Where an L bench turns the
+  // corner, its front edge runs round a quarter circle (centre out in the room) and the slats fan out from that centre to the walls:
+  // wedges with an even 12 mm gap. The back run and the leg start square to their walls at the two ends of the arc, and their wave
+  // fades to flat there (fadeEnv / joins), so the corner joins both runs without a step or kink.
+  // Plan units: u = from the `sg` side wall, v = from the back wall. w = leg front (u), vf = back run front (v), R = radius,
+  // uMin / vMin = where the slats stop at the rear (the walls, or under the bench above). The upper level also gets the curved screen.
+  const FAN_RU = 0.26, FAN_RL = 0.34, FAN_GAP = 0.012;
+  let fanU = [];                                                  // side walls whose upper corner is a fan (set with the upper bench)
+  const fanDS = new Map();                                        // double-sided copies of the bench materials (bent boards)
+  function buildFanCorner(sg, w, vf, R, uMin, vMin, y, isUpper) {
+    const mats = benchMaterials(state.benchWood);
+    const pick = () => mats[(++benchBoardNo * 5) % mats.length];
+    const ds = m => { if (!fanDS.has(m)) { const c = m.clone(); c.side = THREE.DoubleSide; fanDS.set(m, c); } return fanDS.get(m); };
+    const P = (u, v) => [sg * (halfW - u), -halfD + v];           // plan -> world x, z
+    const C = [w + R, vf + R];
+    const dir = f => [-Math.sin(f), -Math.cos(f)], perp = f => [-Math.cos(f), Math.sin(f)];   // f: 0 = toward the back wall, 90 deg = toward the side wall
+    const add = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; saunaGroup.add(o); return o; };
+    // a board bent round the arc, between radii r0..r1, from y0 to y1
+    function arcBoard(r0, r1, y0, y1) {
+      const N = 40, pos = [], uv = [], idx = [];
+      const at = (k, r, yy) => { const f = k / N * Math.PI / 2, d = dir(f), [x, z] = P(C[0] + d[0] * r, C[1] + d[1] * r); return [x, yy, z]; };
+      const strip = (A, B, va, vb) => {
+        const base = pos.length / 3;
+        for (let k = 0; k <= N; k++) { pos.push(...A(k), ...B(k)); const s = k / N * Math.PI / 2 * R; uv.push(s, va, s, vb); }
+        for (let k = 0; k < N; k++) { const i = base + k * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
+      };
+      strip(k => at(k, r0, y0), k => at(k, r0, y1), y0, y1);
+      strip(k => at(k, r0, y1), k => at(k, r1, y1), 0, r1 - r0);
+      strip(k => at(k, r1, y1), k => at(k, r1, y0), y1, y0);
+      strip(k => at(k, r1, y0), k => at(k, r0, y0), 0, r1 - r0);
+      [0, N].forEach(k => { const base = pos.length / 3; [[r0, y0], [r0, y1], [r1, y1], [r1, y0]].forEach(([r, yy]) => { pos.push(...at(k, r, yy)); uv.push(r, yy); }); idx.push(base, base + 1, base + 2, base, base + 2, base + 3); });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      return add(geo, ds(pick()));
+    }
+    // front board, top flush with the slats
+    arcBoard(R, R + apronT, y - apronH, y);
+    // the fan slats
+    const r0 = R + apronT + 0.008, nF = Math.max(4, Math.round(r0 * Math.PI / 2 / 0.05));
+    const ray = (f, off) => {                                     // the slat edge: a ray at angle f shifted sideways by off -> front and rear points
+      const d = dir(f), q = perp(f), ox = C[0] + q[0] * off, oy = C[1] + q[1] * off;
+      const rU = (uMin - ox) / d[0], rV = (vMin - oy) / d[1], r = Math.min(rU > 0 ? rU : 1e9, rV > 0 ? rV : 1e9);
+      return { front: [ox + d[0] * r0, oy + d[1] * r0], rear: [ox + d[0] * r, oy + d[1] * r], wall: rU < rV ? 'u' : 'v', r };
+    };
+    for (let k = 0; k < nF; k++) {
+      const fa = k / nF * Math.PI / 2, fb = (k + 1) / nF * Math.PI / 2;
+      const a = ray(fa, FAN_GAP / 2), b = ray(fb, -FAN_GAP / 2);
+      if (Math.min(a.r, b.r) < r0 + 0.04) continue;
+      const poly = [a.front, a.rear];
+      if (a.wall !== b.wall) poly.push([uMin, vMin]);             // a slat that reaches the corner follows both rear lines
+      poly.push(b.rear, b.front);
+      const shape = new THREE.Shape(poly.map(([u, v]) => { const [x, z] = P(u, v); return new THREE.Vector2(x, -z); }));
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: slatThick - 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 1 });
+      geo.rotateX(-Math.PI / 2); geo.translate(0, y - 0.0008 - slatThick + 0.003, 0); geo.computeVertexNormals();
+      // wood grain along the slat (uv in metres, as in benchBoardGeo)
+      const dm = dir((fa + fb) / 2), gx = -sg * dm[0], gz = dm[1], p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+      const o = (k * 0.618034 % 1) * 3;
+      for (let i = 0; i < p.count; i++) {
+        const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i);
+        uv[i * 2] = o + X * gx + Z * gz;
+        uv[i * 2 + 1] = Math.abs(n.getY(i)) < 0.5 ? Y : -X * gz + Z * gx;
+      }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      add(geo, pick());
+    }
+    // hidden bearer under the fan (seen through the gaps), along the 45 degree line
+    { const f = Math.PI / 4, d = dir(f), ra = r0 + 0.02, rb = ray(f, 0).r - 0.03;
+      if (rb > ra + 0.05) { const [x0, z0] = P(C[0] + d[0] * ra, C[1] + d[1] * ra), [x1, z1] = P(C[0] + d[0] * rb, C[1] + d[1] * rb);
+        const m = addBoard(saunaGroup, 0.034, frameH - 0.008, Math.hypot(x1 - x0, z1 - z0), (x0 + x1) / 2, y - slatThick - (frameH - 0.008) / 2, (z0 + z1) / 2);
+        m.rotation.y = Math.atan2(x1 - x0, z1 - z0); } }
+    if (isUpper) {                                                // the slatted screen below follows the arc (same 24..44 mm behind the front as the straight runs)
+      screenRows(screenBottomY, screenTopY).forEach(r => arcBoard(R + 0.024, R + (r.narrow ? 0.050 : 0.044), r.y - (r.narrow ? r.h * 0.31 : r.h / 2), r.y + (r.narrow ? r.h * 0.31 : r.h / 2)));
+    } else {                                                      // lower level: a chrome leg in the middle of the arc
+      const d = dir(Math.PI / 4), [x, z] = P(C[0] + d[0] * (R + 0.086), C[1] + d[1] * (R + 0.086));
+      addChromeLeg(x, z, y - slatThick);
+    }
+    const [ax, az] = P(uMin, vMin), [bx, bz] = P(C[0], C[1]);
+    benchRects.push({ x: [Math.min(ax, bx), Math.max(ax, bx)], z: [Math.min(az, bz), Math.max(az, bz)], y });
+  }
 
   const sides = layout === 'ushape' ? [-1, 1] : layout === 'lshape' ? [legSign] : [];            // side walls with bench legs
   // A bench leg that reaches into the door opening stops 62 cm short of the front wall, also with a centre door (user, 2026-12-09)
@@ -710,7 +818,13 @@ function buildSauna() {
   let ux0, ux1;
   if (layout === 'compact') { ux0 = -inX; ux1 = inX; }
   else if (layout === 'sides') { ux0 = -inX; ux1 = -inX + sideW(-1); }       // no bench on the back wall: the heater hangs there (accessories use the left bench's back end)
-  else { [ux0, ux1] = trimX(-inX, inX, backZ, upperFrontZ); zBench(ux0, ux1, backZ, upperFrontZ, upperBenchY, true, true); }
+  else {
+    [ux0, ux1] = trimX(-inX, inX, backZ, upperFrontZ);
+    const reach = sg => sg < 0 ? ux0 <= -inX + 1e-6 : ux1 >= inX - 1e-6;
+    fanU = isWave ? sides.filter(sg => reach(sg) && legEnd(sg) - (upperFrontZ + FAN_RU) > 0.15 && halfW * 2 - upperLegW - FAN_RU > 0.4) : [];
+    const bx0 = fanU.includes(-1) ? -(halfW - upperLegW - FAN_RU) : ux0, bx1 = fanU.includes(1) ? halfW - upperLegW - FAN_RU : ux1;
+    zBench(bx0, bx1, backZ, upperFrontZ, upperBenchY, true, true, [sides.includes(-1) && reach(-1), sides.includes(1) && reach(1)]);
+  }
   let lowerSpan = null;                         // [x0, x1] of the lower back bench (for accessories)
 
   if (layout === 'straight1') {
@@ -727,9 +841,13 @@ function buildSauna() {
     lowerSpan = [lx0, lx1];
   } else if (layout === 'llower') {
     const [lx0, lx1] = trimX(-inX, inX, upperFrontZ - tuck, lowerFrontZ);
-    zBench(lx0, lx1, upperFrontZ - tuck, lowerFrontZ, lowerBenchY, false, false);
-    buildSawoHorizontalApronX(lx0, lx1, upperFrontZ - 0.034, screenBottomY, screenTopY);
-    sideBench(legSign, 0.004, lowerLegW, lowerFrontZ, Math.min(legWithHeater ? hz0 - 0.02 : frontWallZ, legInDoor(legSign, lowerLegW) || legSign === doorSign ? halfD - 0.62 : frontWallZ), lowerBenchY, false, false);   // lower leg to the front wall, or up to the heater, or short of the door
+    const legZEnd = Math.min(legWithHeater ? hz0 - 0.02 : frontWallZ, legInDoor(legSign, lowerLegW) || legSign === doorSign ? halfD - 0.62 : frontWallZ);   // lower leg to the front wall, or up to the heater, or short of the door
+    const fanX = legSign * (halfW - lowerLegW - FAN_RL);
+    const fan = isWave && (legSign < 0 ? lx0 <= -inX + 1e-6 : lx1 >= inX - 1e-6) && legZEnd - (lowerFrontZ + FAN_RL) > 0.15 && (legSign < 0 ? lx1 - fanX : fanX - lx0) > 0.4;
+    zBench(fan && legSign < 0 ? fanX : lx0, fan && legSign > 0 ? fanX : lx1, upperFrontZ - tuck, lowerFrontZ, lowerBenchY, false, false, [legSign < 0, legSign > 0]);
+    buildSawoHorizontalApronX(lx0, lx1, upperFrontZ - 0.034, screenBottomY, screenTopY, [legSign < 0, legSign > 0]);
+    sideBench(legSign, 0.004, lowerLegW, fan ? lowerFrontZ + FAN_RL : lowerFrontZ, legZEnd, lowerBenchY, false, false);
+    if (fan) buildFanCorner(legSign, lowerLegW, upperD + lowerVis, FAN_RL, 0.004, upperD - tuck, lowerBenchY, false);
     lowerSpan = [lx0, lx1];
   } else if (layout === 'compact') {
     // js/sauna/compact-room.js: waterfall bench, back panel with LED, hidden-heater grille, cup (1310MS / 1313MS)
@@ -752,19 +870,26 @@ function buildSauna() {
     }
   } else {
     // lshape / ushape: upper + lower legs on the side wall(s)
-    let lx0 = -inX, lx1 = inX;
+    const inner = halfW - upperLegW;                           // distance from centre to the upper leg's front edge
+    const pre0 = sides.includes(-1) ? -inner - tuck : -inX, pre1 = sides.includes(1) ? inner + tuck : inX;
+    let [lx0, lx1] = trimX(pre0, pre1, upperFrontZ - tuck, lowerFrontZ);
+    const fanXL = sg => sg * (halfW - upperLegW - lowerLegW - FAN_RL);
+    const fanL = isWave && lowerLegW > 0.01 ? sides.filter(sg => (sg < 0 ? lx0 <= pre0 + 1e-6 : lx1 >= pre1 - 1e-6) && legEnd(sg) - (lowerFrontZ + FAN_RL) > 0.15) : [];
+    if (fanL.length === 2 && fanXL(1) - fanXL(-1) < 0.4) fanL.length = 0;   // U layout in a narrow room: no room for two fans and a run between them
+    if (fanL.length === 1 && (fanL[0] < 0 ? lx1 - fanXL(-1) : fanXL(1) - lx0) < 0.4) fanL.length = 0;
     sides.forEach(sg => {
-      const inner = halfW - upperLegW;                         // distance from centre to the upper leg's front edge
-      sideBench(sg, 0.004, upperLegW, upperFrontZ, legEnd(sg), upperBenchY, true, true);
-      if (lowerLegW > 0.01) sideBench(sg, upperLegW - tuck, upperLegW + lowerLegW, lowerFrontZ, legEnd(sg), lowerBenchY, false, false);
-      buildSawoHorizontalApronZ(upperFrontZ - 0.04, legEnd(sg) - 0.01, sg * (inner + 0.034), screenBottomY, screenTopY, sg);
-      if (sg < 0) lx0 = -inner - tuck; else lx1 = inner + tuck;
+      const fu = fanU.includes(sg), fl = fanL.includes(sg);
+      sideBench(sg, 0.004, upperLegW, fu ? upperFrontZ + FAN_RU : upperFrontZ, legEnd(sg), upperBenchY, true, true);
+      if (lowerLegW > 0.01) sideBench(sg, upperLegW - tuck, upperLegW + lowerLegW, fl ? lowerFrontZ + FAN_RL : lowerFrontZ, legEnd(sg), lowerBenchY, false, false);
+      buildSawoHorizontalApronZ(fu ? upperFrontZ + FAN_RU : upperFrontZ - 0.04, legEnd(sg) - 0.01, sg * (inner + 0.034), screenBottomY, screenTopY, sg);
+      if (fu) buildFanCorner(sg, upperLegW, upperD, FAN_RU, 0.004, 0.004, upperBenchY, true);
+      if (fl) buildFanCorner(sg, upperLegW + lowerLegW, upperD + lowerVis, FAN_RL, upperLegW - tuck, upperD - tuck, lowerBenchY, false);
     });
-    [lx0, lx1] = trimX(lx0, lx1, upperFrontZ - tuck, lowerFrontZ);
-    zBench(lx0, lx1, upperFrontZ - tuck, lowerFrontZ, lowerBenchY, false, false);
+    zBench(fanL.includes(-1) ? fanXL(-1) : lx0, fanL.includes(1) ? fanXL(1) : lx1, upperFrontZ - tuck, lowerFrontZ, lowerBenchY, false, false, [sides.includes(-1), sides.includes(1)]);
     lowerSpan = [lx0, lx1];
-    const ax0 = sides.includes(-1) ? -(halfW - upperLegW) : lx0, ax1 = sides.includes(1) ? halfW - upperLegW : lx1;
-    buildSawoHorizontalApronX(ax0, ax1, upperFrontZ - 0.034, screenBottomY, screenTopY);
+    // the screen under the upper front runs into the leg's screen at a square corner, or stops where the curved screen of a fan corner starts
+    const ax0 = fanU.includes(-1) ? -(inner - FAN_RU) : sides.includes(-1) ? -inner - 0.045 : lx0, ax1 = fanU.includes(1) ? inner - FAN_RU : sides.includes(1) ? inner + 0.045 : lx1;
+    buildSawoHorizontalApronX(ax0, ax1, upperFrontZ - 0.034, screenBottomY, screenTopY, [sides.includes(-1), sides.includes(1)]);
   }
 
   // -----------------------------------------------------------------------
