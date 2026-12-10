@@ -824,7 +824,9 @@
     window.appInit();
     requestAnimationFrame(() => requestAnimationFrame(() => {      // first frame is on screen
       ldFill.style.width = '100%';
-      const L = document.getElementById('app-loader'); L.classList.add('done'); setTimeout(() => L.remove(), 500);
+      const L = document.getElementById('app-loader'); L.classList.add('done');
+      // the intro (view sway + hand showing Cutaway / Dimensions, js/main.js) and the dimension lines start only after the fade-in (as in the working copy)
+      setTimeout(() => { window.introGo = true; L.remove(); }, 650);
     }));
   </script>
 </body>

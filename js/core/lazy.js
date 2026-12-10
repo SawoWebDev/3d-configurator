@@ -15,14 +15,14 @@ const LAZY = (() => {
   const HEATER_FILES = {
     tower_round_nb: 'sawo30-round-nb', tower_corner_nb: 'sawo30-corner-nb', wall_sawo30_nb: 'sawo30-wall-nb', tower_round: 'sawo30-round',
     tower_corner_aries: 'aries-corner-nb', tower_cubos_nb: 'cubos-nb', tower_phoenix_round: 'phoenix-ns', tower_nb_round: 'tower-round-nb',
-    tower_nb_corner: 'tower-corner-nb', wall_tower_nb: 'tower-wall-nb', wall_hidden: 'helius-mini-ns', floor_nordex: 'nordex-floor'
+    tower_nb_corner: 'tower-corner-nb', wall_tower_nb: 'tower-wall-nb', wall_hidden: ['helius-mini-ns', 'helius-ns'], floor_nordex: 'nordex-floor'
   };
   const groups = {
     accessories: { label: 'accessories', files: ['js/accessories/plaque-img.js', 'js/accessories/thermo-img.js', 'js/accessories/hygro-img.js', 'js/accessories/timer-img.js', 'js/accessories/accessories.js', 'js/accessories/accessories-move.js'] },
     scenery: { label: 'scenery', files: ['js/scenery/scenery-data.js', 'js/scenery/scenery-forest.js', 'js/scenery/scenery-ui.js'] },
     'timber-hemlock': { label: 'Hemlock timber', run: () => loadHemlockWall() }
   };
-  Object.entries(HEATER_FILES).forEach(([shape, file]) => { groups['heater:' + shape] = { label: null, files: ['js/heaters/' + file + '.js'], shape }; });
+  Object.entries(HEATER_FILES).forEach(([shape, file]) => { groups['heater:' + shape] = { label: null, files: [].concat(file).map(f => 'js/heaters/' + f + '.js'), shape }; });
 
   // ---- progress: a thin bar along the top edge (left to right) + a pulse on the button that was clicked; nothing is dimmed or blurred ----
   let bar = null, toast = null, busy = 0, width = 0, trickle = 0, hideT = 0, units = 0, doneUnits = 0, lastBtn = null, lastBtnAt = 0, busyBtn = null, busyKey = null;
