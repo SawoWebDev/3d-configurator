@@ -18,7 +18,7 @@ const LAZY = (() => {
     tower_nb_corner: 'tower-corner-nb', wall_tower_nb: 'tower-wall-nb', wall_hidden: ['helius-mini-ns', 'helius-ns'], floor_nordex: 'nordex-floor'
   };
   const groups = {
-    accessories: { label: 'accessories', files: ['js/accessories/plaque-img.js', 'js/accessories/thermo-img.js', 'js/accessories/hygro-img.js', 'js/accessories/timer-img.js', 'js/accessories/accessories.js', 'js/accessories/accessories-move.js'] },
+    accessories: { label: 'accessories', files: ['js/accessories/plaque-img.js', 'js/accessories/sign-trace.js', 'js/accessories/thermo-img.js', 'js/accessories/hygro-img.js', 'js/accessories/timer-img.js', 'js/accessories/accessories.js', 'js/accessories/accessories-move.js'] },
     scenery: { label: 'scenery', files: ['js/scenery/scenery-data.js', 'js/scenery/scenery-forest.js', 'js/scenery/scenery-ui.js'] },
     'timber-hemlock': { label: 'Hemlock timber', run: () => loadHemlockWall() }
   };
